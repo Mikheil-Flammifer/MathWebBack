@@ -1,6 +1,5 @@
 package com.mathweb.service.impl;
 
-import com.mathweb.entity.RefreshToken;
 import com.mathweb.entity.Subscription;
 import com.mathweb.entity.User;
 import com.mathweb.enums.NotificationType;
@@ -63,21 +62,11 @@ class ScheduledTaskServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void cleanupExpiredRefreshTokens_deletesOnlyInvalidTokens() {
-        RefreshToken valid = RefreshToken.builder().user(user).token("ok")
-                .expiresAt(LocalDateTime.now().plusDays(1)).build();
-        RefreshToken expired = RefreshToken.builder().user(user).token("old")
-                .expiresAt(LocalDateTime.now().minusDays(1)).build();
-        RefreshToken revoked = RefreshToken.builder().user(user).token("rev")
-                .expiresAt(LocalDateTime.now().plusDays(1)).revoked(true).build();
-        when(refreshTokenRepository.findAll()).thenReturn(List.of(valid, expired, revoked));
-
+    void cleanupExpiredRefreshTokens_deletesByExpiry() {
         service.cleanupExpiredRefreshTokens();
-
-        ArgumentCaptor<List<RefreshToken>> deleted = ArgumentCaptor.forClass(List.class);
-        verify(refreshTokenRepository).deleteAll(deleted.capture());
-        assertThat(deleted.getValue()).containsExactlyInAnyOrder(expired, revoked);
+        ArgumentCaptor<LocalDateTime> now = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(refreshTokenRepository).deleteExpired(now.capture());
+        assertThat(now.getValue()).isBetween(LocalDateTime.now().minusMinutes(1), LocalDateTime.now().plusMinutes(1));
     }
 
     @Test

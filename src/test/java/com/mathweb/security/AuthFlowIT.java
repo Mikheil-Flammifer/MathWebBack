@@ -8,6 +8,7 @@ import com.mathweb.repository.OtpCodeRepository;
 import com.mathweb.repository.RefreshTokenRepository;
 import com.mathweb.repository.UserRepository;
 import com.mathweb.support.AbstractIntegrationTest;
+import com.mathweb.service.impl.ScheduledTaskService;
 import com.mathweb.util.TokenHashUtil;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +57,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
     @Autowired OtpCodeRepository otpCodeRepository;
     @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired ScheduledTaskService scheduledTaskService;
 
     // ---------------------------------------------------------------
     // helpers
@@ -467,10 +469,18 @@ class AuthFlowIT extends AbstractIntegrationTest {
             createVerifiedUser(email, PASSWORD);
             Cookie oldRefresh = cookie(login(email, PASSWORD), AuthCookieService.REFRESH);
 
-            postXhr("/api/auth/refresh", oldRefresh).andExpect(status().isOk());
+            Cookie otherSession = cookie(login(email, PASSWORD), AuthCookieService.REFRESH);
+            Cookie rotated = cookie(postXhr("/api/auth/refresh", oldRefresh)
+                    .andExpect(status().isOk()).andReturn(), AuthCookieService.REFRESH);
+
+            scheduledTaskService.cleanupExpiredRefreshTokens();
 
             // Replay of the rotated token
             postXhr("/api/auth/refresh", oldRefresh).andExpect(status().isBadRequest());
+            assertThat(refreshTokenRepository.findByToken(TokenHashUtil.sha256(rotated.getValue()))
+                    .orElseThrow().getRevoked()).isTrue();
+            assertThat(refreshTokenRepository.findByToken(TokenHashUtil.sha256(otherSession.getValue()))
+                    .orElseThrow().getRevoked()).isFalse();
         }
 
         @Test

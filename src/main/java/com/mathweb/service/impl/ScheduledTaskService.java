@@ -58,14 +58,9 @@ public class ScheduledTaskService {
     public void cleanupExpiredRefreshTokens() {
         log.info("Running refresh token cleanup task...");
 
-        List<com.mathweb.entity.RefreshToken> expired =
-                refreshTokenRepository.findAll().stream()
-                        .filter(token -> !token.isValid())
-                        .toList();
-
-        refreshTokenRepository.deleteAll(expired);
-
-        log.info("Deleted {} expired refresh tokens", expired.size());
+        // Keep revoked tokens until expiry so reuse can still revoke their family.
+        int deleted = refreshTokenRepository.deleteExpired(LocalDateTime.now());
+        log.info("Deleted {} expired refresh tokens", deleted);
     }
 
     @Scheduled(cron = "0 0 0 * * *")

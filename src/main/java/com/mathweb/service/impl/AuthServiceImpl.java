@@ -9,6 +9,7 @@ import com.mathweb.entity.User;
 import com.mathweb.enums.Role;
 import com.mathweb.exception.BadRequestException;
 import com.mathweb.exception.OtpException;
+import com.mathweb.exception.RefreshTokenReuseException;
 import com.mathweb.exception.ResourceNotFoundException;
 import com.mathweb.observability.OperationalMetrics;
 import com.mathweb.repository.OtpCodeRepository;
@@ -261,7 +262,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = RefreshTokenReuseException.class)
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         String tokenHash =
                 TokenHashUtil.sha256(request.getRefreshToken());
@@ -281,6 +282,7 @@ public class AuthServiceImpl implements AuthService {
                         storedToken.getUser().getId(),
                         storedToken.getTokenFamilyId()
                 );
+                throw new RefreshTokenReuseException();
             }
 
             throw new BadRequestException(
