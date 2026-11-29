@@ -48,12 +48,22 @@ class HomeworkServiceTest {
     @Test
     void strangerCannotReadAndStudentViewDoesNotContainAnswerKey() throws Exception {
         HomeworkAssignment homework = assignment();
+        // A fractional timestamp can contain the same digits as the correct answer.
+        homework.setDueAt(Instant.parse("2030-01-01T00:00:00.500Z"));
+        homework.setQuestions(List.of(homework.getQuestions().get(0),
+                new HomeworkQuestion(8L, "Choose", null, ProblemType.MULTIPLE_CHOICE,
+                        null, null, null, null, null, null,
+                        List.of(new HomeworkQuestion.Option(10L, "One", null, true)))));
         when(homeworks.findById(5L)).thenReturn(Optional.of(homework));
         assertThatThrownBy(() -> service.get(3L, 5L)).isInstanceOf(ResourceNotFoundException.class);
         var detail = service.get(2L, 5L);
         assertThat(detail.results()).isNull();
-        String json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsString(detail);
-        assertThat(json).doesNotContain("correctAnswer", "tolerance", "0.5");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
+        var questions = mapper.readTree(mapper.writeValueAsString(detail)).path("questions");
+        assertThat(questions.findValues("correctAnswer")).isEmpty();
+        assertThat(questions.findValues("tolerance")).isEmpty();
+        assertThat(questions.findValues("correct")).isEmpty();
+        assertThat(questions.toString()).doesNotContain("\"0.5\"");
     }
 
     private HomeworkAssignment assignment() {
