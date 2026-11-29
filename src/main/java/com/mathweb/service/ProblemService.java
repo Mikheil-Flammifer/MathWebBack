@@ -25,7 +25,7 @@ public interface ProblemService {
     HintResponse revealHint(Long problemId, Long userId);
     SolutionResponse giveUp(Long problemId, Long userId);
     List<ProblemResponse> getProblemsByQuest(Long questId, Long userId);
-    PageResponse<ProblemResponse> browse(Long userId, Long categoryId, DifficultyLevel difficulty, ProblemType problemType,
+    PageResponse<ProblemResponse> browse(Long userId, Long categoryId, List<Long> categoryIds, DifficultyLevel difficulty, ProblemType problemType,
                                          String source, String progress, int page, int size, String sortBy, boolean descending);
     AnswerResultResponse submitAnswer(SubmitAnswerRequest request, Long userId);
     void deleteProblem(Long id);

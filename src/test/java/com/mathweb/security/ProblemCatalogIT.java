@@ -21,12 +21,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ProblemCatalogIT extends AbstractIntegrationTest {
     @Autowired ProblemService problems;
@@ -34,6 +39,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
     @Autowired UserRepository users;
     @Autowired ProblemRepository problemRepository;
     @Autowired QuestRepository quests;
+    @Autowired MockMvc mvc;
 
     @AfterEach void clearSecurity() { SecurityContextHolder.clearContext(); }
 
@@ -55,17 +61,17 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         Long id = problems.createProblem(request).getId();
 
         authenticate("ROLE_STUDENT");
-        assertThat(problems.browse(student.getId(), algebra, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false)
+        assertThat(problems.browse(student.getId(), algebra, null, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "all", 0, 20, "category", false)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "all", 0, 20, "category", false)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         var detail = problems.getProblemById(id, student.getId());
         assertThat(detail.getQuestId()).isNull();
         assertThat(detail.getCorrectAnswer()).isNull();
         assertThat(detail.getCategories()).hasSize(2);
-        assertThat(problems.browse(student.getId(), geometry, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true)
                 .getContent()).noneMatch(p -> p.getId().equals(id));
         SubmitAnswerRequest answer = new SubmitAnswerRequest();
         answer.setProblemId(id);
@@ -73,16 +79,16 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         var result = problems.submitAnswer(answer, student.getId());
         assertThat(result.getCorrect()).isTrue();
         assertThat(result.getQuestCompleted()).isFalse();
-        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "completed", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "unfinished", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "unfinished", 0, 20, "created", true)
                 .getContent()).noneMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, "quest", "all", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "quest", "all", 0, 20, "created", true)
                 .getContent()).noneMatch(p -> p.getId().equals(id));
         User other = users.save(User.builder().firstName("Other").lastName("Student")
                 .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
                 .active(true).emailVerified(true).build());
-        assertThat(problems.browse(other.getId(), geometry, null, null, "all", "completed", 0, 20, "created", true)
+        assertThat(problems.browse(other.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true)
                 .getContent()).noneMatch(p -> p.getId().equals(id));
     }
 
@@ -104,12 +110,54 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .problemType(ProblemType.NUMERIC).difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER)
                 .correctAnswer("1").category(category).categories(Set.of(category)).quest(draft).build());
         authenticate("ROLE_STUDENT");
-        var result = problems.browse(student.getId(), category.getId(), null, null, "all", "all", 0, 20, "difficulty", false).getContent();
+        var result = problems.browse(student.getId(), category.getId(), null, null, null, "all", "all", 0, 20, "difficulty", false).getContent();
         assertThat(result).noneMatch(p -> p.getId().equals(hidden.getId()));
         var entry = result.stream().filter(p -> p.getId().equals(locked.getId())).findFirst().orElseThrow();
         assertThat(entry.getLocked()).isTrue();
         assertThat(entry.getQuestionText()).isNull();
         assertThat(entry.getCorrectAnswer()).isNull();
+    }
+
+    @Test
+    void multiCategoryFilterRequiresEverySelectedCategoryAcrossPages() throws Exception {
+        String tag = UUID.randomUUID().toString();
+        Category parent = categories.save(Category.builder().name("Group " + tag).slug("group-" + tag).build());
+        Category a = categories.save(Category.builder().name("A " + tag).slug("a-" + tag).parent(parent).build());
+        Category b = categories.save(Category.builder().name("B " + tag).slug("b-" + tag).parent(parent).build());
+        Category c = categories.save(Category.builder().name("C " + tag).slug("c-" + tag).parent(parent).build());
+        User student = users.save(User.builder().firstName("Test").lastName("Student")
+                .email(tag + "@example.test").passwordHash("x").role(Role.STUDENT)
+                .active(true).emailVerified(true).build());
+        Problem all = catalogProblem("All", a, Set.of(a, b, c));
+        Problem partial = catalogProblem("Partial", a, Set.of(a, b));
+        Problem untagged = catalogProblem("Untagged", null, Set.of());
+        authenticate("ROLE_STUDENT");
+
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true)
+                .getContent()).anyMatch(p -> p.getId().equals(untagged.getId()));
+
+        var allThree = problems.browse(student.getId(), null, List.of(a.getId(), b.getId(), c.getId()),
+                null, null, "all", "all", 0, 1, "difficulty", false);
+        assertThat(allThree.getTotalElements()).isEqualTo(1);
+        assertThat(allThree.getContent()).extracting(p -> p.getId()).containsExactly(all.getId());
+        mvc.perform(get("/api/problems").param("categoryIds", a.getId().toString(), b.getId().toString(), c.getId().toString())
+                        .with(user(UserPrincipal.fromUser(student))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(all.getId()));
+        var firstTwo = problems.browse(student.getId(), null, List.of(a.getId(), b.getId()),
+                null, null, "all", "all", 0, 1, "difficulty", false);
+        assertThat(firstTwo.getTotalElements()).isEqualTo(2);
+        assertThat(firstTwo.getTotalPages()).isEqualTo(2);
+        var secondPage = problems.browse(student.getId(), parent.getId(), List.of(a.getId(), b.getId()),
+                null, null, "all", "all", 1, 1, "difficulty", false);
+        assertThat(secondPage.getContent()).extracting(p -> p.getId()).containsExactly(partial.getId());
+    }
+
+    private Problem catalogProblem(String text, Category primary, Set<Category> tags) {
+        return problemRepository.save(Problem.builder().questionText(text).problemType(ProblemType.NUMERIC)
+                .difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER).correctAnswer("1")
+                .category(primary).categories(tags).build());
     }
 
     private void authenticate(String role) {

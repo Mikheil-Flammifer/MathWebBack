@@ -27,12 +27,15 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                   select a.id from ProblemAttempt a where a.problem = p and a.user.id = :userId and a.solved = true))
               or (:progress = 'unfinished' and not exists (
                   select a.id from ProblemAttempt a where a.problem = p and a.user.id = :userId and a.solved = true)))
-         and (:categoryId is null or exists (
-             select c.id from Problem p2 join p2.categories c
-             where p2.id = p.id and (c.id = :categoryId or c.parent.id = :categoryId)))
+         and (:noCategoryFilter = true or not exists (
+             select wanted.id from Category wanted
+             where wanted.id in :categoryIds and not exists (
+                 select c.id from Problem p2 join p2.categories c
+                 where p2.id = p.id and (c.id = wanted.id or c.parent.id = wanted.id))))
        """)
     Page<Problem> browse(@Param("staff") boolean staff, @Param("difficulty") DifficultyLevel difficulty,
-                         @Param("categoryId") Long categoryId, @Param("problemType") ProblemType problemType,
+                         @Param("categoryIds") List<Long> categoryIds, @Param("noCategoryFilter") boolean noCategoryFilter,
+                         @Param("problemType") ProblemType problemType,
                          @Param("source") String source, @Param("progress") String progress,
                          @Param("userId") Long userId, Pageable pageable);
 

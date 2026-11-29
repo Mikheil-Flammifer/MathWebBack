@@ -265,13 +265,24 @@ public class ProblemServiceImpl implements ProblemService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ProblemResponse> browse(Long userId, Long categoryId, DifficultyLevel difficulty,
+    public PageResponse<ProblemResponse> browse(Long userId, Long categoryId, List<Long> categoryIds, DifficultyLevel difficulty,
                                                 ProblemType problemType, String source, String progress,
                                                 int page, int size, String sortBy, boolean descending) {
         if (page < 0 || size < 1 || size > 100) throw new BadRequestException("Invalid page or size");
         if (!Set.of("all", "standalone", "quest").contains(source)) throw new BadRequestException("Invalid problem source");
         if (!Set.of("all", "completed", "unfinished").contains(progress)) throw new BadRequestException("Invalid problem progress");
-        if (categoryId != null) resolveCategory(categoryId);
+        Set<Long> selectedCategories = new LinkedHashSet<>();
+        if (categoryId != null) selectedCategories.add(categoryId);
+        if (categoryIds != null) {
+            if (categoryIds.size() > 50) throw new BadRequestException("Select at most 50 categories");
+            selectedCategories.addAll(categoryIds);
+        }
+        if (selectedCategories.size() > 50 || selectedCategories.contains(null)) {
+            throw new BadRequestException("Select at most 50 categories");
+        }
+        selectedCategories.forEach(this::resolveCategory);
+        // Supply a dummy value for empty filters so SQL never receives an empty IN list.
+        List<Long> categoryFilter = selectedCategories.isEmpty() ? List.of(-1L) : List.copyOf(selectedCategories);
         boolean staff = RoleUtil.isStaff();
         String sortField = switch (sortBy) {
             case "difficulty" -> "difficultyLevel";
@@ -281,7 +292,7 @@ public class ProblemServiceImpl implements ProblemService {
         };
         Sort sort = Sort.by(descending ? Sort.Direction.DESC : Sort.Direction.ASC, sortField)
                 .and(Sort.by(Sort.Direction.ASC, "id"));
-        var result = problemRepository.browse(staff, difficulty, categoryId, problemType, source, progress, userId, PageRequest.of(page, size, sort));
+        var result = problemRepository.browse(staff, difficulty, categoryFilter, selectedCategories.isEmpty(), problemType, source, progress, userId, PageRequest.of(page, size, sort));
         List<Long> ids = result.getContent().stream().map(Problem::getId).toList();
         Map<Long, List<AnswerOption>> options = ids.isEmpty() ? Map.of() : answerOptionRepository
                 .findByProblemIdInOrderByOrderIndexAsc(ids).stream().collect(Collectors.groupingBy(o -> o.getProblem().getId()));

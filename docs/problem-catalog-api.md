@@ -2,7 +2,7 @@
 
 This repository provides the backend for a separate problem catalog. An authenticated user can call `GET /api/problems` with optional parameters:
 
-- `categoryId`: a category or subcategory ID. A main-category filter includes problems tagged with any of its subcategories.
+- `categoryIds`: repeat this parameter to filter by multiple categories or subcategories, for example `categoryIds=2&categoryIds=3`. A problem must match **every** selected ID. A main-category selection matches the main category itself or any of its subcategories. The legacy single `categoryId` parameter is still supported; when both are supplied it is included among the required selections. Up to 50 categories may be selected.
 - `difficulty`: one of the existing `DifficultyLevel` values, for example `LEVEL_2_ELEMENTARY`.
 - `problemType`: `MULTIPLE_CHOICE`, `OPEN_ANSWER`, or `NUMERIC`.
 - `source`: `all` (the default), `standalone`, or `quest`.

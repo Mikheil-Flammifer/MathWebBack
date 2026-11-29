@@ -37,6 +37,7 @@ public class ProblemController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<ProblemResponse>>> browse(
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) List<Long> categoryIds,
             @RequestParam(required = false) DifficultyLevel difficulty,
             @RequestParam(required = false) ProblemType problemType,
             @RequestParam(defaultValue = "all") String source,
@@ -47,7 +48,7 @@ public class ProblemController {
             @RequestParam(defaultValue = "false") boolean descending,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.success("Problems retrieved",
-                problemService.browse(principal.getId(), categoryId, difficulty, problemType, source, progress, page, size, sortBy, descending)));
+                problemService.browse(principal.getId(), categoryId, categoryIds, difficulty, problemType, source, progress, page, size, sortBy, descending)));
     }
 
     @GetMapping("/quest/{questId}")
