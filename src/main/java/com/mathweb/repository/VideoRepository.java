@@ -36,15 +36,25 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
 
     @Query("""
        select v from Video v
-       left join v.category c
-       left join c.parent p
        where v.status = :status
-         and (:categoryId is null or c.id = :categoryId or p.id = :categoryId)
          and (:level is null or v.difficultyLevel = :level)
+         and (:free is null or v.free = :free)
+         and (:source = 'all' or (:source = 'standalone' and v.quest is null)
+              or (:source = 'quest' and v.quest is not null))
+         and lower(v.title) like lower(concat('%', :keyword, '%'))
+         and (:noCategoryFilter = true or not exists (
+             select wanted.id from Category wanted
+             where wanted.id in :categoryIds and not exists (
+                 select c.id from Video v2 join v2.categories c
+                 where v2.id = v.id and (c.id = wanted.id or c.parent.id = wanted.id))))
        """)
     Page<Video> findFiltered(@Param("status") VideoStatus status,
-                             @Param("categoryId") Long categoryId,
+                             @Param("categoryIds") List<Long> categoryIds,
+                             @Param("noCategoryFilter") boolean noCategoryFilter,
                              @Param("level") DifficultyLevel level,
+                             @Param("keyword") String keyword,
+                             @Param("free") Boolean free,
+                             @Param("source") String source,
                              Pageable pageable);
 
     /**

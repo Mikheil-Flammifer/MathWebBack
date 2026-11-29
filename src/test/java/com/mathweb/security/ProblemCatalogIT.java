@@ -28,6 +28,8 @@ import java.util.UUID;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.mathweb.exception.BadRequestException;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -47,7 +49,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
     void standaloneProblemCanBeTaggedFoundByEitherCategoryAndSolved() {
         Long algebra = categories.findBySlug("algebra").orElseThrow().getId();
         Long equations = categories.findBySlug("linear-equations").orElseThrow().getId();
-        Long geometry = categories.findBySlug("geometry").orElseThrow().getId();
+        Long geometry = categories.findBySlug("quadratic-equations").orElseThrow().getId();
         User student = users.save(User.builder().firstName("Test").lastName("Student")
                 .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
                 .active(true).emailVerified(true).build());
@@ -68,7 +70,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         var detail = problems.getProblemById(id, student.getId());
         assertThat(detail.getQuestId()).isNull();
         assertThat(detail.getCorrectAnswer()).isNull();
-        assertThat(detail.getCategories()).hasSize(2);
+        assertThat(detail.getCategories()).hasSize(3);
         assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true)
@@ -158,6 +160,24 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         return problemRepository.save(Problem.builder().questionText(text).problemType(ProblemType.NUMERIC)
                 .difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER).correctAnswer("1")
                 .category(primary).categories(tags).build());
+    }
+
+    @Test
+    void rejectsProblemsAndFiltersWithDifferentMainCategories() {
+        Long algebra = categories.findBySlug("linear-equations").orElseThrow().getId();
+        Long geometry = categories.findBySlug("triangles").orElseThrow().getId();
+        CreateProblemRequest request = new CreateProblemRequest();
+        request.setQuestionText("Question");
+        request.setProblemType(ProblemType.NUMERIC);
+        request.setDifficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER);
+        request.setCorrectAnswer("1");
+        request.setCategoryIds(List.of(algebra, geometry));
+        authenticate("ROLE_TEACHER");
+        assertThatThrownBy(() -> problems.createProblem(request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("one main category");
+        assertThatThrownBy(() -> problems.browse(1L, null, List.of(algebra, geometry), null, null,
+                "all", "all", 0, 20, "difficulty", false)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("one main category");
     }
 
     private void authenticate(String role) {

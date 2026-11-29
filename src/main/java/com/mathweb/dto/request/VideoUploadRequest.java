@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import java.util.List;
 
 @Data
 public class VideoUploadRequest {
@@ -24,4 +25,7 @@ public class VideoUploadRequest {
     private Long questId;  // Optional — attach video to a quest
 
     private Long categoryId;
+
+    @Size(max = 50)
+    private List<@NotNull Long> subcategoryIds;
 }

@@ -4,6 +4,7 @@ import com.mathweb.dto.request.UpdateVideoRequest;
 import com.mathweb.dto.request.VideoUploadRequest;
 import com.mathweb.dto.response.PageResponse;
 import com.mathweb.dto.response.VideoResponse;
+import com.mathweb.dto.response.CategoryResponse;
 import com.mathweb.entity.Category;
 import com.mathweb.entity.Quest;
 import com.mathweb.entity.User;
@@ -13,6 +14,7 @@ import com.mathweb.enums.Role;
 import com.mathweb.enums.VideoStatus;
 import com.mathweb.event.VideoPublishedEvent;
 import com.mathweb.exception.ForbiddenException;
+import com.mathweb.exception.BadRequestException;
 import com.mathweb.exception.ResourceNotFoundException;
 import com.mathweb.mapper.VideoMapper;
 import com.mathweb.repository.*;
@@ -20,6 +22,7 @@ import com.mathweb.service.FileStorageService;
 import com.mathweb.service.VideoService;
 import com.mathweb.service.VideoStream;
 import com.mathweb.util.FileUtil;
+import com.mathweb.util.CategoryAssignments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -30,6 +33,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class VideoServiceImpl implements VideoService {
@@ -85,11 +92,7 @@ public class VideoServiceImpl implements VideoService {
             quest = questRepository.findById(request.getQuestId())
                     .orElseThrow(() -> new ResourceNotFoundException("Quest", request.getQuestId()));
         }
-        Category category = null;
-        if (request.getCategoryId() != null) {
-            category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category", request.getCategoryId()));
-        }
+        var selection = resolveVideoCategories(request.getCategoryId(), request.getSubcategoryIds());
 
         String filePath = fileStorageService.storeVideo(file);
         try {
@@ -106,7 +109,8 @@ public class VideoServiceImpl implements VideoService {
                     .viewCount(0L)
                     .build();
             video.setQuest(quest);
-            video.setCategory(category);
+            video.setCategory(selection.primary());
+            video.getCategories().addAll(selection.categories());
             video.setDurationSeconds(videoMetadataService.extractDuration(filePath));
 
             videoRepository.saveAndFlush(video);
@@ -148,16 +152,35 @@ public class VideoServiceImpl implements VideoService {
     @Transactional(readOnly = true)
     public PageResponse<VideoResponse> getAllVideos(int page, int size, DifficultyLevel level,
                                                     Long categoryId, String sort) {
+        return getAllVideos(page, size, level, categoryId, null, null, null, "all", sort);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<VideoResponse> getAllVideos(int page, int size, DifficultyLevel level, Long categoryId,
+                                                    List<Long> categoryIds, String keyword, Boolean free, String source, String sort) {
+        if (!Set.of("all", "standalone", "quest").contains(source)) throw new BadRequestException("Invalid video source");
+        Set<Long> selected = new LinkedHashSet<>();
+        if (categoryId != null) selected.add(categoryId);
+        if (categoryIds != null) {
+            if (categoryIds.size() > 50) throw new BadRequestException("Select at most 50 categories");
+            selected.addAll(categoryIds);
+        }
+        if (selected.size() > 50 || selected.contains(null)) throw new BadRequestException("Select at most 50 categories");
+        CategoryAssignments.resolve(categoryRepository, List.copyOf(selected));
         Sort s = switch (sort == null ? "newest" : sort) {
             case "oldest"   -> Sort.by("createdAt").ascending();
             case "popular"  -> Sort.by("viewCount").descending();
             case "shortest" -> Sort.by("durationSeconds").ascending();
             case "longest"  -> Sort.by("durationSeconds").descending();
+            case "level-asc" -> Sort.by("difficultyLevel").ascending();
+            case "level-desc" -> Sort.by("difficultyLevel").descending();
             default         -> Sort.by("createdAt").descending();
         };
 
         Page<Video> videoPage = videoRepository.findFiltered(
-                VideoStatus.PUBLISHED, categoryId, level, pageRequest(page, size, s));
+                VideoStatus.PUBLISHED, selected.isEmpty() ? List.of(-1L) : List.copyOf(selected), selected.isEmpty(),
+                level, normalizeKeyword(keyword), free, source, pageRequest(page, size, s.and(Sort.by("id"))));
         return mapToPageResponse(videoPage);
     }
 
@@ -220,10 +243,17 @@ public class VideoServiceImpl implements VideoService {
 
         if (Boolean.TRUE.equals(request.getClearCategory())) {
             video.setCategory(null);
-        } else if (request.getCategoryId() != null) {
-            Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category", request.getCategoryId()));
-            video.setCategory(category);
+            video.getCategories().clear();
+        } else if (request.getCategoryId() != null || request.getSubcategoryIds() != null) {
+            Long categoryId = request.getCategoryId();
+            if (categoryId == null && video.getCategory() != null) {
+                Category existing = video.getCategory();
+                categoryId = existing.getParent() == null ? existing.getId() : existing.getParent().getId();
+            }
+            var selection = resolveVideoCategories(categoryId, request.getSubcategoryIds());
+            video.setCategory(selection.primary());
+            video.getCategories().clear();
+            video.getCategories().addAll(selection.categories());
         }
 
         videoRepository.save(video);
@@ -373,6 +403,9 @@ public class VideoServiceImpl implements VideoService {
     private VideoResponse mapToVideoResponse(Video video, boolean includeStreamUrl) {
         long commentCount = commentRepository.countActiveByVideoId(video.getId());
         VideoResponse response = videoMapper.toResponse(video);
+        response.setCategories(video.getCategories().stream().sorted(java.util.Comparator.comparing(Category::getId))
+                .map(c -> CategoryResponse.builder().id(c.getId()).name(c.getName()).slug(c.getSlug())
+                        .parentId(c.getParent() == null ? null : c.getParent().getId()).build()).toList());
         response.setThumbnailPath(fileStorageService.getFileUrl(video.getThumbnailPath()));
         response.setCommentCount(commentCount);
         if (response.getUploadedBy() != null) {
@@ -388,6 +421,24 @@ public class VideoServiceImpl implements VideoService {
 
     private boolean isStaff(User user) {
         return user.getRole() == Role.ADMIN || user.getRole() == Role.TEACHER;
+    }
+
+    private CategoryAssignments.Selection resolveVideoCategories(Long categoryId, List<Long> subcategoryIds) {
+        if (categoryId == null && subcategoryIds != null && !subcategoryIds.isEmpty()) {
+            throw new BadRequestException("Choose a main category before selecting subcategories");
+        }
+        List<Long> ids = new ArrayList<>();
+        if (categoryId != null) ids.add(categoryId);
+        if (subcategoryIds != null) {
+            if (subcategoryIds.size() > 49) throw new BadRequestException("Select at most 49 subcategories");
+            for (Long id : subcategoryIds) {
+                if (id == null) throw new BadRequestException("Subcategory is required");
+                Category sub = categoryRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Category", id));
+                if (sub.getParent() == null) throw new BadRequestException("Choose subcategories, not another main category");
+                if (!ids.contains(id)) ids.add(id);
+            }
+        }
+        return CategoryAssignments.resolve(categoryRepository, ids);
     }
 
     private boolean canWatch(Video video, User user) {

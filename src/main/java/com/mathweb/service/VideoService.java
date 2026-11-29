@@ -7,6 +7,7 @@ import com.mathweb.dto.response.VideoResponse;
 import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.VideoStatus;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 public interface VideoService {
     VideoResponse getVideoById(Long id, Long userId);
@@ -18,6 +19,8 @@ public interface VideoService {
     VideoResponse updateVideo(Long id, UpdateVideoRequest request, Long userId);
     VideoResponse uploadThumbnail(Long videoId, MultipartFile thumbnail, Long userId);
     PageResponse<VideoResponse> getAllVideos(int page, int size, DifficultyLevel level, Long categoryId, String sort);
+    PageResponse<VideoResponse> getAllVideos(int page, int size, DifficultyLevel level, Long categoryId,
+                                            List<Long> categoryIds, String keyword, Boolean free, String source, String sort);
     void deleteVideo(Long id, Long userId);
     void incrementViewCount(Long id);
 

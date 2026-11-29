@@ -18,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/videos")
@@ -37,9 +38,13 @@ public class VideoController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) DifficultyLevel level,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) List<Long> categoryIds,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean free,
+            @RequestParam(defaultValue = "all") String source,
             @RequestParam(defaultValue = "newest") String sort) {
         PageResponse<VideoResponse> videos =
-                videoService.getAllVideos(page, size, level, categoryId, sort);
+                videoService.getAllVideos(page, size, level, categoryId, categoryIds, keyword, free, source, sort);
         return ResponseEntity.ok(ApiResponse.success("Videos retrieved", videos));
     }
 

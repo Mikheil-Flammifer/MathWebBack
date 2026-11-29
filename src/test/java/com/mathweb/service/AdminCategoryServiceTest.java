@@ -282,7 +282,7 @@ class AdminCategoryServiceTest {
         Category category = category(7L, "Algebra", "algebra", null);
         when(categoryRepository.findById(7L)).thenReturn(Optional.of(category));
         when(categoryRepository.countByParentId(7L)).thenReturn(2L);
-        when(jdbcTemplate.queryForObject(contains("from videos"), eq(Long.class), eq(7L))).thenReturn(5L);
+        when(jdbcTemplate.queryForObject(contains("from video_categories"), eq(Long.class), eq(7L))).thenReturn(5L);
         when(jdbcTemplate.queryForObject(contains("from problem_categories"), eq(Long.class), eq(7L))).thenReturn(0L);
 
         assertThatThrownBy(() -> service.delete(7L))

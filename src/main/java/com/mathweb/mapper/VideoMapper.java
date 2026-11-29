@@ -20,6 +20,7 @@ public interface VideoMapper {
     @Mapping(target = "parentCategoryId", source = "category.parent.id")
     @Mapping(target = "parentCategoryName", source = "category.parent.name")
     @Mapping(target = "streamUrl", ignore = true)
+    @Mapping(target = "categories", ignore = true)
     VideoResponse toResponse(Video video);
 
     // Used automatically for Video.uploadedBy (same name, User -> UploaderResponse).

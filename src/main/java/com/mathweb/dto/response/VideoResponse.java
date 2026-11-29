@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -32,6 +33,7 @@ public class VideoResponse {
     private String categoryName;
     private Long parentCategoryId;
     private String parentCategoryName;
+    private List<CategoryResponse> categories;
     private UploaderResponse uploadedBy;
     private long commentCount;
     private LocalDateTime createdAt;

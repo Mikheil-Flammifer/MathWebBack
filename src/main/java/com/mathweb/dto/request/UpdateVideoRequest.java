@@ -3,7 +3,9 @@ package com.mathweb.dto.request;
 import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.VideoStatus;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import java.util.List;
 
 @Data
 public class UpdateVideoRequest {
@@ -27,4 +29,7 @@ public class UpdateVideoRequest {
     private Long questId;
 
     private Long categoryId;
+
+    @Size(max = 50)
+    private List<@NotNull Long> subcategoryIds;
 }

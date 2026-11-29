@@ -24,6 +24,7 @@ import com.mathweb.util.FileUtil;
 import com.mathweb.util.RoleUtil;
 import com.mathweb.util.SanitizationUtil;
 import com.mathweb.util.AnswerChecker;
+import com.mathweb.util.CategoryAssignments;
 import com.mathweb.util.EmbedUtil;
 import com.mathweb.repository.*;
 import com.mathweb.service.ProblemService;
@@ -280,7 +281,7 @@ public class ProblemServiceImpl implements ProblemService {
         if (selectedCategories.size() > 50 || selectedCategories.contains(null)) {
             throw new BadRequestException("Select at most 50 categories");
         }
-        selectedCategories.forEach(this::resolveCategory);
+        CategoryAssignments.resolve(categoryRepository, List.copyOf(selectedCategories));
         // Supply a dummy value for empty filters so SQL never receives an empty IN list.
         List<Long> categoryFilter = selectedCategories.isEmpty() ? List.of(-1L) : List.copyOf(selectedCategories);
         boolean staff = RoleUtil.isStaff();
@@ -685,23 +686,12 @@ public class ProblemServiceImpl implements ProblemService {
                 .build();
     }
 
-    private Category resolveCategory(Long categoryId) {
-        if (categoryId == null) return null;
-        return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new ResourceNotFoundException("Category", categoryId));
-    }
-
     private void applyCategories(Problem problem, List<Long> categoryIds, Long legacyCategoryId) {
         List<Long> ids = categoryIds != null ? categoryIds : legacyCategoryId == null ? List.of() : List.of(legacyCategoryId);
-        Set<Long> uniqueIds = new LinkedHashSet<>(ids);
-        if (uniqueIds.size() != ids.size() || uniqueIds.contains(null)) {
-            throw new BadRequestException("Categories must be distinct");
-        }
-        Set<Category> categories = uniqueIds.stream().map(this::resolveCategory)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        problem.setCategory(categories.stream().findFirst().orElse(null));
+        var selection = CategoryAssignments.resolve(categoryRepository, ids);
+        problem.setCategory(selection.primary());
         problem.getCategories().clear();
-        problem.getCategories().addAll(categories);
+        problem.getCategories().addAll(selection.categories());
     }
 
     private List<CategoryResponse> categoryViews(Problem problem) {

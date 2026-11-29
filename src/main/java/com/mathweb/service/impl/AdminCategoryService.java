@@ -124,6 +124,9 @@ public class AdminCategoryService {
             throw new BadRequestException(
                     "A category that has subcategories cannot become a subcategory");
         }
+        if (parentChanged && (countIn("videos", id) > 0 || countIn("problems", id) > 0)) {
+            throw new CategoryConflictException("Move associated videos and problems before changing this category's parent");
+        }
 
         // Name
         String name = category.getName();
@@ -269,10 +272,10 @@ public class AdminCategoryService {
                 .build();
     }
 
-    // Problem associations use the join table; videos retain one category.
+    // Both problems and videos can reference categories through their join tables.
     private Map<Long, Long> countByCategory(String table) {
         Map<Long, Long> result = new HashMap<>();
-        String source = table.equals("problems") ? "problem_categories" : table;
+        String source = table.equals("problems") ? "problem_categories" : table.equals("videos") ? "video_categories" : table;
         jdbcTemplate.query(
                 "select category_id, count(*) from " + source
                         + " where category_id is not null group by category_id",
@@ -281,7 +284,7 @@ public class AdminCategoryService {
     }
 
     private long countIn(String table, Long categoryId) {
-        String source = table.equals("problems") ? "problem_categories" : table;
+        String source = table.equals("problems") ? "problem_categories" : table.equals("videos") ? "video_categories" : table;
         Long n = jdbcTemplate.queryForObject(
                 "select count(*) from " + source + " where category_id = ?",
                 Long.class, categoryId);
