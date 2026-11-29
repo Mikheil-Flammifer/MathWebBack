@@ -8,11 +8,14 @@ import com.mathweb.dto.response.AnswerResultResponse;
 import com.mathweb.dto.response.ProblemResponse;
 import com.mathweb.dto.response.HintResponse;
 import com.mathweb.dto.response.SolutionResponse;
+import com.mathweb.dto.response.PageResponse;
+import com.mathweb.dto.response.CategoryResponse;
 import com.mathweb.entity.*;
 import com.mathweb.enums.NodeStatus;
 import com.mathweb.enums.NotificationType;
 import com.mathweb.enums.ProblemType;
 import com.mathweb.enums.QuestStatus;
+import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.exception.BadRequestException;
 import com.mathweb.exception.ResourceNotFoundException;
 import com.mathweb.service.FileStorageService;
@@ -37,7 +40,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import com.mathweb.util.PageUtil;
 
 
 
@@ -85,7 +94,7 @@ public class ProblemServiceImpl implements ProblemService {
     @Override
     @Transactional
     public ProblemResponse createProblem(CreateProblemRequest request) {
-        Quest quest = questRepository.findById(request.getQuestId())
+        Quest quest = request.getQuestId() == null ? null : questRepository.findById(request.getQuestId())
                 .orElseThrow(() -> new ResourceNotFoundException("Quest", request.getQuestId()));
 
         validateContent(request.getProblemType(), request.getCorrectAnswer(),
@@ -102,9 +111,9 @@ public class ProblemServiceImpl implements ProblemService {
                 .hints(cleanHints(request.getHints()))
                 .orderIndex(request.getOrderIndex())
                 .xpReward(request.getXpReward())
-                .category(resolveCategory(request.getCategoryId()))
                 .quest(quest)
                 .build();
+        applyCategories(problem, request.getCategoryIds(), request.getCategoryId());
         applyEmbed(problem, request.getEmbedUrl());
         problemRepository.save(problem);
 
@@ -120,9 +129,9 @@ public class ProblemServiceImpl implements ProblemService {
             }
         }
 
-        questMapService.attachNewProblem(problem);
+        if (quest != null) questMapService.attachNewProblem(problem);
 
-        log.info("Problem created in quest {}", quest.getId());
+        log.info("Problem created: id={}", problem.getId());
         return mapToProblemResponse(problem, null);
     }
 
@@ -132,7 +141,7 @@ public class ProblemServiceImpl implements ProblemService {
         Problem problem = problemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Problem", id));
 
-        if (!RoleUtil.isStaff()) {
+        if (!RoleUtil.isStaff() && problem.getQuest() != null) {
             Quest quest = problem.getQuest();
             if (!Boolean.TRUE.equals(quest.getPublished())) {
                 throw new ResourceNotFoundException("Problem", id);
@@ -169,7 +178,9 @@ public class ProblemServiceImpl implements ProblemService {
         applyEmbed(problem, request.getEmbedUrl());
         problem.setOrderIndex(request.getOrderIndex());
         problem.setXpReward(request.getXpReward());
-        problem.setCategory(resolveCategory(request.getCategoryId()));
+        if (request.getCategoryIds() != null || request.getCategoryId() != null) {
+            applyCategories(problem, request.getCategoryIds(), request.getCategoryId());
+        }
 
         // Replace options (orphanRemoval deletes the old rows)
         problem.getAnswerOptions().clear();
@@ -254,6 +265,41 @@ public class ProblemServiceImpl implements ProblemService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<ProblemResponse> browse(Long userId, Long categoryId, DifficultyLevel difficulty,
+                                                int page, int size, String sortBy, boolean descending) {
+        if (page < 0 || size < 1 || size > 100) throw new BadRequestException("Invalid page or size");
+        if (categoryId != null) resolveCategory(categoryId);
+        boolean staff = RoleUtil.isStaff();
+        String sortField = switch (sortBy) {
+            case "difficulty" -> "difficultyLevel";
+            case "category" -> "primaryCategory.name";
+            default -> throw new BadRequestException("sortBy must be difficulty or category");
+        };
+        Sort sort = Sort.by(descending ? Sort.Direction.DESC : Sort.Direction.ASC, sortField)
+                .and(Sort.by(Sort.Direction.ASC, "id"));
+        var result = problemRepository.browse(staff, difficulty, categoryId, PageRequest.of(page, size, sort));
+        List<Long> ids = result.getContent().stream().map(Problem::getId).toList();
+        Map<Long, List<AnswerOption>> options = ids.isEmpty() ? Map.of() : answerOptionRepository
+                .findByProblemIdInOrderByOrderIndexAsc(ids).stream().collect(Collectors.groupingBy(o -> o.getProblem().getId()));
+        Map<Long, ProblemAttempt> attempts = ids.isEmpty() ? Map.of() : attemptRepository
+                .findByUserIdAndProblemIdIn(userId, ids).stream().collect(Collectors.toMap(a -> a.getProblem().getId(), a -> a));
+        Map<Long, Map<Long, NodeStatus>> statuses = new HashMap<>();
+        return PageUtil.toPageResponse(result, problem -> {
+            Quest quest = problem.getQuest();
+            boolean locked = !staff && quest != null && statuses.computeIfAbsent(quest.getId(),
+                    id -> questMapService.getStatuses(id, userId)).getOrDefault(problem.getId(), NodeStatus.LOCKED) == NodeStatus.LOCKED;
+            if (locked) return ProblemResponse.builder().id(problem.getId()).questId(quest.getId())
+                    .difficultyLevel(problem.getDifficultyLevel()).locked(true)
+                    .categories(categoryViews(problem)).build();
+            ProblemResponse response = mapToProblemResponse(problem, attempts.get(problem.getId()),
+                    options.getOrDefault(problem.getId(), List.of()));
+            response.setLocked(false);
+            return response;
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<ProblemResponse> getProblemsByQuest(Long questId, Long userId) {
         List<Problem> problems = problemRepository.findByQuestIdWithCategory(questId);
 
@@ -318,13 +364,13 @@ public class ProblemServiceImpl implements ProblemService {
         int xpEarned = 0;
         if (correct) {
             attempt.setSolved(true);
-            xpEarned = Boolean.TRUE.equals(attempt.getAnswerRevealed()) ? 0 : problem.getXpReward();
+            xpEarned = quest == null || Boolean.TRUE.equals(attempt.getAnswerRevealed()) ? 0 : problem.getXpReward();
             attempt.setXpEarned(xpEarned);
         }
         attemptRepository.save(attempt);
         activityRecorder.record(userId);
 
-        boolean questCompleted = correct && updateQuestProgress(user, quest, xpEarned);
+        boolean questCompleted = correct && quest != null && updateQuestProgress(user, quest, xpEarned);
 
         return AnswerResultResponse.builder()
                 .correct(correct)
@@ -360,7 +406,7 @@ public class ProblemServiceImpl implements ProblemService {
 
         files.forEach(this::deleteFileAfterCommit);
 
-        if (Boolean.TRUE.equals(quest.getPublished())) {
+        if (quest != null && Boolean.TRUE.equals(quest.getPublished())) {
             try {
                 questMapService.assertMapValid(quest.getId());
             } catch (BadRequestException e) {
@@ -430,7 +476,7 @@ public class ProblemServiceImpl implements ProblemService {
             attempt.setXpEarned(0);
             attemptRepository.save(attempt);
             activityRecorder.record(userId);
-            questCompleted = updateQuestProgress(user, problem.getQuest(), 0);
+            questCompleted = problem.getQuest() != null && updateQuestProgress(user, problem.getQuest(), 0);
         }
 
         AnswerOption correctOption = problem.getProblemType() == ProblemType.MULTIPLE_CHOICE
@@ -596,12 +642,13 @@ public class ProblemServiceImpl implements ProblemService {
                 .problemType(problem.getProblemType())
                 .difficultyLevel(problem.getDifficultyLevel())
                 .orderIndex(problem.getOrderIndex())
-                .xpReward(problem.getXpReward())
-                .questId(problem.getQuest().getId())
+                .xpReward(problem.getQuest() == null ? 0 : problem.getXpReward())
+                .questId(problem.getQuest() != null ? problem.getQuest().getId() : null)
                 .categoryId(cat != null ? cat.getId() : null)
                 .categoryName(cat != null ? cat.getName() : null)
                 .mainCategoryId(main != null ? main.getId() : null)
                 .mainCategoryName(main != null ? main.getName() : null)
+                .categories(categoryViews(problem))
                 .answerOptions(optionResponses)
                 .explanation(reveal ? problem.getExplanation() : null)
                 .explanationImagePath(reveal ? fileStorageService.getFileUrl(problem.getExplanationImagePath()) : null)
@@ -627,6 +674,25 @@ public class ProblemServiceImpl implements ProblemService {
         if (categoryId == null) return null;
         return categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", categoryId));
+    }
+
+    private void applyCategories(Problem problem, List<Long> categoryIds, Long legacyCategoryId) {
+        List<Long> ids = categoryIds != null ? categoryIds : legacyCategoryId == null ? List.of() : List.of(legacyCategoryId);
+        Set<Long> uniqueIds = new LinkedHashSet<>(ids);
+        if (uniqueIds.size() != ids.size() || uniqueIds.contains(null)) {
+            throw new BadRequestException("Categories must be distinct");
+        }
+        Set<Category> categories = uniqueIds.stream().map(this::resolveCategory)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        problem.setCategory(categories.stream().findFirst().orElse(null));
+        problem.getCategories().clear();
+        problem.getCategories().addAll(categories);
+    }
+
+    private List<CategoryResponse> categoryViews(Problem problem) {
+        return problem.getCategories().stream().sorted(java.util.Comparator.comparing(Category::getId))
+                .map(c -> CategoryResponse.builder().id(c.getId()).name(c.getName()).slug(c.getSlug())
+                        .parentId(c.getParent() == null ? null : c.getParent().getId()).build()).toList();
     }
 
     private void validateContent(ProblemType type, String correctAnswer, List<Boolean> optionCorrectFlags) {
@@ -676,6 +742,7 @@ public class ProblemServiceImpl implements ProblemService {
 
     private void assertReachable(Problem problem, Long userId) {
         Quest quest = problem.getQuest();
+        if (quest == null) return;
         if (!RoleUtil.isStaff() && !Boolean.TRUE.equals(quest.getPublished())) {
             throw new ResourceNotFoundException("Problem", problem.getId());
         }
@@ -695,6 +762,7 @@ public class ProblemServiceImpl implements ProblemService {
     }
 
     private int applyGiveUpPenalty(User user, Problem problem) {
+        if (problem.getQuest() == null) return 0;
         int reward = problem.getXpReward() == null ? 0 : problem.getXpReward();
         if (reward <= 0) return 0;
         int penalty = Math.max(1, (int) Math.round(reward * GIVE_UP_PENALTY_RATE));

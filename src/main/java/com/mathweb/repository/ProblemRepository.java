@@ -7,11 +7,24 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
 @Repository
 public interface ProblemRepository extends JpaRepository<Problem, Long> {
+
+    @Query("""
+       select p from Problem p left join p.quest q left join p.category primaryCategory
+       where (:staff = true or q is null or q.published = true)
+         and (:difficulty is null or p.difficultyLevel = :difficulty)
+         and (:categoryId is null or exists (
+             select c.id from Problem p2 join p2.categories c
+             where p2.id = p.id and (c.id = :categoryId or c.parent.id = :categoryId)))
+       """)
+    Page<Problem> browse(@Param("staff") boolean staff, @Param("difficulty") DifficultyLevel difficulty,
+                         @Param("categoryId") Long categoryId, Pageable pageable);
 
     List<Problem> findByQuestIdOrderByOrderIndexAsc(Long questId);
 
@@ -25,8 +38,8 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("SELECT p FROM Problem p WHERE p.quest.id = :questId AND p.problemType = :type ORDER BY p.orderIndex ASC")
     List<Problem> findByQuestIdAndType(Long questId, ProblemType type);
 
-    @Query("SELECT p.category.id, COUNT(p) FROM Problem p " +
-            "WHERE p.category IS NOT NULL AND p.quest.published = true " +
+    @Query("SELECT p.category.id, COUNT(p) FROM Problem p LEFT JOIN p.quest q " +
+            "WHERE p.category IS NOT NULL AND (q IS NULL OR q.published = true) " +
             "GROUP BY p.category.id")
     List<Object[]> countPublishedByCategory();
 

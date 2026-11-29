@@ -28,6 +28,8 @@ public class ProblemResponse {
     private String categoryName;
     private Long mainCategoryId;
     private String mainCategoryName;
+    private List<CategoryResponse> categories;
+    private Boolean locked;
     private LocalDateTime retryAvailableAt;
     private Integer hintCount;      // everyone: how many hints exist
     private Integer hintsUsed;

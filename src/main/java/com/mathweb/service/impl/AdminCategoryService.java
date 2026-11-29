@@ -269,20 +269,21 @@ public class AdminCategoryService {
                 .build();
     }
 
-    // Counts use SQL on the category_id columns so this does not depend on how
-    // the Problem entity maps its category. The table names are fixed strings.
+    // Problem associations use the join table; videos retain one category.
     private Map<Long, Long> countByCategory(String table) {
         Map<Long, Long> result = new HashMap<>();
+        String source = table.equals("problems") ? "problem_categories" : table;
         jdbcTemplate.query(
-                "select category_id, count(*) from " + table
+                "select category_id, count(*) from " + source
                         + " where category_id is not null group by category_id",
                 (RowCallbackHandler) rs -> result.put(rs.getLong(1), rs.getLong(2)));
         return result;
     }
 
     private long countIn(String table, Long categoryId) {
+        String source = table.equals("problems") ? "problem_categories" : table;
         Long n = jdbcTemplate.queryForObject(
-                "select count(*) from " + table + " where category_id = ?",
+                "select count(*) from " + source + " where category_id = ?",
                 Long.class, categoryId);
         return n == null ? 0L : n;
     }

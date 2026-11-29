@@ -119,7 +119,7 @@ public class ProgressService {
 
             result.add(MistakeResponse.builder()
                     .problemId(p.getId())
-                    .questId(p.getQuest().getId())
+                    .questId(p.getQuest() == null ? null : p.getQuest().getId())
                     .questionText(p.getQuestionText())
                     .categoryId(cat.getId())
                     .categoryName(cat.getName())

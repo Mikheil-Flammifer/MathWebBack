@@ -7,6 +7,8 @@ import com.mathweb.dto.response.AnswerResultResponse;
 import com.mathweb.dto.response.HintResponse;
 import com.mathweb.dto.response.ProblemResponse;
 import com.mathweb.dto.response.SolutionResponse;
+import com.mathweb.dto.response.PageResponse;
+import com.mathweb.enums.DifficultyLevel;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -22,6 +24,7 @@ public interface ProblemService {
     HintResponse revealHint(Long problemId, Long userId);
     SolutionResponse giveUp(Long problemId, Long userId);
     List<ProblemResponse> getProblemsByQuest(Long questId, Long userId);
+    PageResponse<ProblemResponse> browse(Long userId, Long categoryId, DifficultyLevel difficulty, int page, int size, String sortBy, boolean descending);
     AnswerResultResponse submitAnswer(SubmitAnswerRequest request, Long userId);
     void deleteProblem(Long id);
 }

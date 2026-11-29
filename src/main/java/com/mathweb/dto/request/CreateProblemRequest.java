@@ -17,7 +17,6 @@ import java.util.List;
 @Data
 public class CreateProblemRequest {
 
-    @NotNull(message = "Quest ID is required")
     private Long questId;
 
     @NotBlank(message = "Question text is required")
@@ -31,6 +30,9 @@ public class CreateProblemRequest {
     private DifficultyLevel difficultyLevel;
 
     private Long categoryId;  // subcategory (or main category) of this problem
+
+    @Size(max = 50)
+    private List<@NotNull Long> categoryIds;
 
     // For OPEN_ANSWER / NUMERIC
     @Size(max = 500, message = "Correct answer is too long (max 500 characters)")

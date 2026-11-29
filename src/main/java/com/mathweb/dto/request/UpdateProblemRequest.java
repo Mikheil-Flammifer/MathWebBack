@@ -44,6 +44,9 @@ public class UpdateProblemRequest {
 
     private Long categoryId;
 
+    @Size(max = 50)
+    private List<@NotNull Long> categoryIds;
+
     @Size(max = 500, message = "Graph link is too long")
     private String embedUrl;
 

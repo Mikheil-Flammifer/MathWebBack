@@ -8,6 +8,8 @@ import com.mathweb.dto.response.ApiResponse;
 import com.mathweb.dto.response.ProblemResponse;
 import com.mathweb.dto.response.HintResponse;
 import com.mathweb.dto.response.SolutionResponse;
+import com.mathweb.dto.response.PageResponse;
+import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.security.UserPrincipal;
 import com.mathweb.service.ProblemService;
 import jakarta.validation.Valid;
@@ -29,6 +31,19 @@ public class ProblemController {
 
     public ProblemController(ProblemService problemService) {
         this.problemService = problemService;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<PageResponse<ProblemResponse>>> browse(
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) DifficultyLevel difficulty,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "difficulty") String sortBy,
+            @RequestParam(defaultValue = "false") boolean descending,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success("Problems retrieved",
+                problemService.browse(principal.getId(), categoryId, difficulty, page, size, sortBy, descending)));
     }
 
     @GetMapping("/quest/{questId}")

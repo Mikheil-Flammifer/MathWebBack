@@ -31,7 +31,7 @@ public interface ProblemAttemptRepository extends JpaRepository<ProblemAttempt, 
             "WHERE pa.user.id = :userId AND pa.problem.quest.id = :questId AND pa.solved = true")
     List<Long> findSolvedProblemIds(Long userId, Long questId);
 
-    @Query("SELECT pa FROM ProblemAttempt pa JOIN FETCH pa.problem p " +
-            "WHERE pa.user.id = :userId AND p.category IS NOT NULL AND p.quest.published = true")
+    @Query("SELECT pa FROM ProblemAttempt pa JOIN FETCH pa.problem p LEFT JOIN p.quest q " +
+            "WHERE pa.user.id = :userId AND p.category IS NOT NULL AND (q IS NULL OR q.published = true)")
     List<ProblemAttempt> findForProgress(Long userId);
 }
