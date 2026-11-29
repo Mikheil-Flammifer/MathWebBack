@@ -55,20 +55,35 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         Long id = problems.createProblem(request).getId();
 
         authenticate("ROLE_STUDENT");
-        assertThat(problems.browse(student.getId(), algebra, DifficultyLevel.LEVEL_2_ELEMENTARY, 0, 20, "difficulty", false)
+        assertThat(problems.browse(student.getId(), algebra, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, 0, 20, "category", false)
+        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "all", 0, 20, "category", false)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         var detail = problems.getProblemById(id, student.getId());
         assertThat(detail.getQuestId()).isNull();
         assertThat(detail.getCorrectAnswer()).isNull();
         assertThat(detail.getCategories()).hasSize(2);
+        assertThat(problems.browse(student.getId(), geometry, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true)
+                .getContent()).anyMatch(p -> p.getId().equals(id));
+        assertThat(problems.browse(student.getId(), geometry, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true)
+                .getContent()).noneMatch(p -> p.getId().equals(id));
         SubmitAnswerRequest answer = new SubmitAnswerRequest();
         answer.setProblemId(id);
         answer.setOpenAnswer("0.5");
         var result = problems.submitAnswer(answer, student.getId());
         assertThat(result.getCorrect()).isTrue();
         assertThat(result.getQuestCompleted()).isFalse();
+        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "completed", 0, 20, "created", true)
+                .getContent()).anyMatch(p -> p.getId().equals(id));
+        assertThat(problems.browse(student.getId(), geometry, null, null, "all", "unfinished", 0, 20, "created", true)
+                .getContent()).noneMatch(p -> p.getId().equals(id));
+        assertThat(problems.browse(student.getId(), geometry, null, null, "quest", "all", 0, 20, "created", true)
+                .getContent()).noneMatch(p -> p.getId().equals(id));
+        User other = users.save(User.builder().firstName("Other").lastName("Student")
+                .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
+                .active(true).emailVerified(true).build());
+        assertThat(problems.browse(other.getId(), geometry, null, null, "all", "completed", 0, 20, "created", true)
+                .getContent()).noneMatch(p -> p.getId().equals(id));
     }
 
     @Test
@@ -89,7 +104,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .problemType(ProblemType.NUMERIC).difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER)
                 .correctAnswer("1").category(category).categories(Set.of(category)).quest(draft).build());
         authenticate("ROLE_STUDENT");
-        var result = problems.browse(student.getId(), category.getId(), null, 0, 20, "difficulty", false).getContent();
+        var result = problems.browse(student.getId(), category.getId(), null, null, "all", "all", 0, 20, "difficulty", false).getContent();
         assertThat(result).noneMatch(p -> p.getId().equals(hidden.getId()));
         var entry = result.stream().filter(p -> p.getId().equals(locked.getId())).findFirst().orElseThrow();
         assertThat(entry.getLocked()).isTrue();

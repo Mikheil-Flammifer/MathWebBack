@@ -4,7 +4,10 @@ This repository provides the backend for a separate problem catalog. An authenti
 
 - `categoryId`: a category or subcategory ID. A main-category filter includes problems tagged with any of its subcategories.
 - `difficulty`: one of the existing `DifficultyLevel` values, for example `LEVEL_2_ELEMENTARY`.
-- `sortBy`: `difficulty` (the default) or `category`. Category sorting uses the primary category, the first ID supplied when tagging a problem.
+- `problemType`: `MULTIPLE_CHOICE`, `OPEN_ANSWER`, or `NUMERIC`.
+- `source`: `all` (the default), `standalone`, or `quest`.
+- `progress`: `all` (the default), `completed`, or `unfinished`, for the current user. A problem with a revealed solution counts as completed, and locked problems can appear as unfinished.
+- `sortBy`: `difficulty` (the default), `category`, or `created`. Category sorting uses the primary category, the first ID supplied when tagging a problem.
 - `descending`: `true` or `false` (default `false`).
 - `page` and `size`: zero-based pagination; size is 1–100.
 

@@ -19,12 +19,22 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
        select p from Problem p left join p.quest q left join p.category primaryCategory
        where (:staff = true or q is null or q.published = true)
          and (:difficulty is null or p.difficultyLevel = :difficulty)
+         and (:problemType is null or p.problemType = :problemType)
+         and (:source = 'all' or (:source = 'standalone' and q is null)
+              or (:source = 'quest' and q is not null))
+         and (:progress = 'all'
+              or (:progress = 'completed' and exists (
+                  select a.id from ProblemAttempt a where a.problem = p and a.user.id = :userId and a.solved = true))
+              or (:progress = 'unfinished' and not exists (
+                  select a.id from ProblemAttempt a where a.problem = p and a.user.id = :userId and a.solved = true)))
          and (:categoryId is null or exists (
              select c.id from Problem p2 join p2.categories c
              where p2.id = p.id and (c.id = :categoryId or c.parent.id = :categoryId)))
        """)
     Page<Problem> browse(@Param("staff") boolean staff, @Param("difficulty") DifficultyLevel difficulty,
-                         @Param("categoryId") Long categoryId, Pageable pageable);
+                         @Param("categoryId") Long categoryId, @Param("problemType") ProblemType problemType,
+                         @Param("source") String source, @Param("progress") String progress,
+                         @Param("userId") Long userId, Pageable pageable);
 
     List<Problem> findByQuestIdOrderByOrderIndexAsc(Long questId);
 
