@@ -46,7 +46,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
              and (:active is null or u.active = :active)
              and (lower(u.email) like lower(concat('%', :keyword, '%'))
                   or lower(u.firstName) like lower(concat('%', :keyword, '%'))
-                  or lower(u.lastName) like lower(concat('%', :keyword, '%')))
+                  or lower(u.lastName) like lower(concat('%', :keyword, '%'))
+                  or lower(concat(u.firstName, ' ', u.lastName)) like lower(concat('%', :keyword, '%')))
              and (:hasAccess is null
                   or (:hasAccess = true
                       and s.status = 'ACTIVE' and s.currentPeriodEnd > :now)
@@ -61,7 +62,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
              and (:active is null or u.active = :active)
              and (lower(u.email) like lower(concat('%', :keyword, '%'))
                   or lower(u.firstName) like lower(concat('%', :keyword, '%'))
-                  or lower(u.lastName) like lower(concat('%', :keyword, '%')))
+                  or lower(u.lastName) like lower(concat('%', :keyword, '%'))
+                  or lower(concat(u.firstName, ' ', u.lastName)) like lower(concat('%', :keyword, '%')))
              and (:hasAccess is null
                   or (:hasAccess = true
                       and s.status = 'ACTIVE' and s.currentPeriodEnd > :now)
