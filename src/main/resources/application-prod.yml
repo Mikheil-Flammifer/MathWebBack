@@ -9,7 +9,7 @@ spring:
       connection-timeout: 30000
       data-source-properties:
         sslmode: verify-full
-        sslrootcert: ${DB_SSL_ROOT_CERT:/run/secrets/postgres-ca.crt}
+        sslrootcert: ${DB_SSL_ROOT_CERT:/etc/ssl/certs/ca-certificates.crt}
 
   jpa:
     hibernate:
