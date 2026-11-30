@@ -2,6 +2,7 @@ package com.mathweb.dto.response;
 
 import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.VideoStatus;
+import com.mathweb.dto.request.VideoChapterRequest;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,6 +24,7 @@ public class VideoResponse {
     private String streamUrl;      // only set when the caller may watch
     private boolean free;
     private Long durationSeconds;
+    private List<VideoChapterRequest> chapters;
     private Long fileSizeBytes;
     private VideoStatus status;
     private DifficultyLevel difficultyLevel;

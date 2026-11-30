@@ -34,6 +34,12 @@ public class Video extends BaseEntity {
     @Column(name = "duration_seconds")
     private Long durationSeconds;
 
+    @ElementCollection
+    @CollectionTable(name = "video_chapters", joinColumns = @JoinColumn(name = "video_id"))
+    @OrderBy("startSeconds ASC")
+    @Builder.Default
+    private List<VideoChapter> chapters = new ArrayList<>();
+
     @Column(name = "file_size_bytes")
     private Long fileSizeBytes;
 

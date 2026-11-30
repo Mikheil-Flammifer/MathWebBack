@@ -1,6 +1,7 @@
 package com.mathweb.security;
 
 import com.mathweb.dto.request.UpdateVideoRequest;
+import com.mathweb.dto.request.VideoChapterRequest;
 import com.mathweb.entity.Category;
 import com.mathweb.entity.User;
 import com.mathweb.entity.Video;
@@ -27,6 +28,29 @@ class VideoCategoryIT extends AbstractIntegrationTest {
     @Autowired VideoRepository videoRepository;
     @Autowired UserRepository users;
     @Autowired CategoryRepository categories;
+
+    @Test
+    void savesOrdersAndClearsVideoSectionsAndRejectsInvalidTimes() {
+        String id = UUID.randomUUID().toString();
+        User teacher = users.save(User.builder().firstName("Test").lastName("Teacher")
+                .email(id + "@example.test").passwordHash("x").role(Role.TEACHER).active(true).emailVerified(true).build());
+        Video video = videoRepository.save(Video.builder().title("Lesson " + id).filePath("videos/test.mp4")
+                .uploadedBy(teacher).status(VideoStatus.PUBLISHED).durationSeconds(120L).free(true).build());
+        UpdateVideoRequest update = new UpdateVideoRequest();
+        update.setChapters(List.of(new VideoChapterRequest("Second", 60L), new VideoChapterRequest(" First ", 0L)));
+        videos.updateVideo(video.getId(), update, teacher.getId());
+        assertThat(videos.getVideoById(video.getId(), teacher.getId()).getChapters())
+                .containsExactly(new VideoChapterRequest("First", 0L), new VideoChapterRequest("Second", 60L));
+        update.setChapters(List.of(new VideoChapterRequest("A", 10L), new VideoChapterRequest("B", 10L)));
+        assertThatThrownBy(() -> videos.updateVideo(video.getId(), update, teacher.getId()))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("unique");
+        update.setChapters(List.of(new VideoChapterRequest("Late", 120L)));
+        assertThatThrownBy(() -> videos.updateVideo(video.getId(), update, teacher.getId()))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("end of the video");
+        update.setChapters(List.of());
+        videos.updateVideo(video.getId(), update, teacher.getId());
+        assertThat(videos.getVideoById(video.getId(), teacher.getId()).getChapters()).isEmpty();
+    }
 
     @Test
     void savesMultipleSubcategoriesAndFiltersPublishedVideosByAllSelections() {

@@ -2,6 +2,7 @@ package com.mathweb.service.impl;
 
 import com.mathweb.dto.request.UpdateVideoRequest;
 import com.mathweb.dto.request.VideoUploadRequest;
+import com.mathweb.dto.request.VideoChapterRequest;
 import com.mathweb.dto.response.PageResponse;
 import com.mathweb.dto.response.VideoResponse;
 import com.mathweb.dto.response.CategoryResponse;
@@ -9,6 +10,7 @@ import com.mathweb.entity.Category;
 import com.mathweb.entity.Quest;
 import com.mathweb.entity.User;
 import com.mathweb.entity.Video;
+import com.mathweb.entity.VideoChapter;
 import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.Role;
 import com.mathweb.enums.VideoStatus;
@@ -112,6 +114,7 @@ public class VideoServiceImpl implements VideoService {
             video.setCategory(selection.primary());
             video.getCategories().addAll(selection.categories());
             video.setDurationSeconds(videoMetadataService.extractDuration(filePath));
+            setChapters(video, request.getChapters());
 
             videoRepository.saveAndFlush(video);
             events.publishEvent(new VideoPublishedEvent(video.getId(), video.getTitle()));
@@ -231,6 +234,7 @@ public class VideoServiceImpl implements VideoService {
         if (request.getDifficultyLevel() != null) video.setDifficultyLevel(request.getDifficultyLevel());
         if (request.getStatus() != null) video.setStatus(request.getStatus());
         if (request.getFree() != null) video.setFree(request.getFree());
+        if (request.getChapters() != null) setChapters(video, request.getChapters());
 
         // A clear flag wins over a provided id.
         if (Boolean.TRUE.equals(request.getClearQuest())) {
@@ -357,6 +361,22 @@ public class VideoServiceImpl implements VideoService {
         return PageRequest.of(safePage, safeSize, sort);
     }
 
+    private void setChapters(Video video, List<VideoChapterRequest> chapters) {
+        if (chapters == null) return;
+        var sorted = chapters.stream().sorted(java.util.Comparator.comparing(VideoChapterRequest::startSeconds)).toList();
+        long previous = -1;
+        List<VideoChapter> validated = new ArrayList<>();
+        for (var chapter : sorted) {
+            if (chapter.startSeconds() == previous) throw new BadRequestException("Section start times must be unique");
+            if (video.getDurationSeconds() != null && chapter.startSeconds() >= video.getDurationSeconds())
+                throw new BadRequestException("Section start time must be before the end of the video");
+            previous = chapter.startSeconds();
+            validated.add(new VideoChapter(chapter.title().trim(), chapter.startSeconds()));
+        }
+        video.getChapters().clear();
+        video.getChapters().addAll(validated);
+    }
+
     private String normalizeKeyword(String keyword) {
         if (keyword == null) return "";
         String k = keyword.trim();
@@ -403,6 +423,8 @@ public class VideoServiceImpl implements VideoService {
     private VideoResponse mapToVideoResponse(Video video, boolean includeStreamUrl) {
         long commentCount = commentRepository.countActiveByVideoId(video.getId());
         VideoResponse response = videoMapper.toResponse(video);
+        response.setChapters(video.getChapters().stream()
+                .map(c -> new VideoChapterRequest(c.getTitle(), c.getStartSeconds())).toList());
         response.setCategories(video.getCategories().stream().sorted(java.util.Comparator.comparing(Category::getId))
                 .map(c -> CategoryResponse.builder().id(c.getId()).name(c.getName()).slug(c.getSlug())
                         .parentId(c.getParent() == null ? null : c.getParent().getId()).build()).toList());

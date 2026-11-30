@@ -4,6 +4,7 @@ import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.VideoStatus;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.Valid;
 import lombok.Data;
 import java.util.List;
 
@@ -32,4 +33,7 @@ public class UpdateVideoRequest {
 
     @Size(max = 50)
     private List<@NotNull Long> subcategoryIds;
+
+    @Size(max = 100)
+    private List<@NotNull @Valid VideoChapterRequest> chapters;
 }
