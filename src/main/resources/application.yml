@@ -63,7 +63,7 @@ otp:
   length: 6
 
 app:
-  name: Mathable
+  name: Maθable
 
   mail:
     outbox-encryption-key: ${MAIL_OUTBOX_ENCRYPTION_KEY}
