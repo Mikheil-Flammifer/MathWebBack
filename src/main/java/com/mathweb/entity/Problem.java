@@ -23,6 +23,10 @@ import java.util.Set;
 @Builder
 public class Problem extends BaseEntity {
 
+    @Column(name = "staff_only", nullable = false)
+    @Builder.Default
+    private boolean staffOnly = false;
+
     @Column(name = "question_text", nullable = false, columnDefinition = "TEXT")
     private String questionText;
 

@@ -97,12 +97,14 @@ public class ProblemServiceImpl implements ProblemService {
     public ProblemResponse createProblem(CreateProblemRequest request) {
         Quest quest = request.getQuestId() == null ? null : questRepository.findById(request.getQuestId())
                 .orElseThrow(() -> new ResourceNotFoundException("Quest", request.getQuestId()));
+        if (quest != null && Boolean.TRUE.equals(request.getStaffOnly())) throw new BadRequestException("Staff-only problems must be standalone");
 
         validateContent(request.getProblemType(), request.getCorrectAnswer(),
                 request.getAnswerOptions().stream()
                         .map(o -> Boolean.TRUE.equals(o.getIsCorrect())).toList());
 
         Problem problem = Problem.builder()
+                .staffOnly(Boolean.TRUE.equals(request.getStaffOnly()))
                 .questionText(SanitizationUtil.sanitizeMathText(request.getQuestionText()))
                 .problemType(request.getProblemType())
                 .difficultyLevel(request.getDifficultyLevel())
@@ -142,6 +144,8 @@ public class ProblemServiceImpl implements ProblemService {
         Problem problem = problemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Problem", id));
 
+        if (!RoleUtil.isStaff() && problem.isStaffOnly()) throw new ResourceNotFoundException("Problem", id);
+
         if (!RoleUtil.isStaff() && problem.getQuest() != null) {
             Quest quest = problem.getQuest();
             if (!Boolean.TRUE.equals(quest.getPublished())) {
@@ -164,6 +168,8 @@ public class ProblemServiceImpl implements ProblemService {
     public ProblemResponse updateProblem(Long id, UpdateProblemRequest request) {
         Problem problem = problemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Problem", id));
+        if (Boolean.TRUE.equals(request.getStaffOnly()) && problem.getQuest() != null) throw new BadRequestException("Staff-only problems must be standalone");
+        if (request.getStaffOnly() != null) problem.setStaffOnly(request.getStaffOnly());
 
         validateContent(request.getProblemType(), request.getCorrectAnswer(),
                 request.getAnswerOptions().stream()
@@ -653,6 +659,7 @@ public class ProblemServiceImpl implements ProblemService {
 
         return ProblemResponse.builder()
                 .id(problem.getId())
+                .staffOnly(problem.isStaffOnly())
                 .questionText(problem.getQuestionText())
                 .questionImagePath(fileStorageService.getFileUrl(problem.getQuestionImagePath()))
                 .problemType(problem.getProblemType())
@@ -746,6 +753,7 @@ public class ProblemServiceImpl implements ProblemService {
     }
 
     private void assertReachable(Problem problem, Long userId) {
+        if (!RoleUtil.isStaff() && problem.isStaffOnly()) throw new ResourceNotFoundException("Problem", problem.getId());
         Quest quest = problem.getQuest();
         if (quest == null) return;
         if (!RoleUtil.isStaff() && !Boolean.TRUE.equals(quest.getPublished())) {

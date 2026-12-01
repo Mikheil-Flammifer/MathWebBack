@@ -30,6 +30,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.mathweb.exception.BadRequestException;
+import com.mathweb.exception.ResourceNotFoundException;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,6 +45,27 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
 
     @AfterEach void clearSecurity() { SecurityContextHolder.clearContext(); }
+
+    @Test
+    void staffOnlyProblemsAreHiddenFromStudentsButAvailableToTeachers() {
+        User student = users.save(User.builder().firstName("Test").lastName("Student")
+                .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
+                .active(true).emailVerified(true).build());
+        authenticate("ROLE_TEACHER");
+        CreateProblemRequest request = new CreateProblemRequest();
+        request.setQuestionText("Staff only"); request.setProblemType(ProblemType.OPEN_ANSWER);
+        request.setDifficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER); request.setCorrectAnswer("yes");
+        request.setCategoryIds(List.of(categories.findBySlug("algebra").orElseThrow().getId()));
+        request.setStaffOnly(true);
+        Long id = problems.createProblem(request).getId();
+        assertThat(problems.getProblemById(id, student.getId()).getStaffOnly()).isTrue();
+        authenticate("ROLE_STUDENT");
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true).getContent())
+                .noneMatch(p -> p.getId().equals(id));
+        assertThatThrownBy(() -> problems.getProblemById(id, student.getId())).isInstanceOf(ResourceNotFoundException.class);
+        SubmitAnswerRequest answer = new SubmitAnswerRequest(); answer.setProblemId(id); answer.setOpenAnswer("yes");
+        assertThatThrownBy(() -> problems.submitAnswer(answer, student.getId())).isInstanceOf(ResourceNotFoundException.class);
+    }
 
     @Test
     void standaloneProblemCanBeTaggedFoundByEitherCategoryAndSolved() {

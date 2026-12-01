@@ -28,4 +28,7 @@ public final class HomeworkRequests {
                                @Size(max = 5000) String instructions,
                                @NotEmpty @Size(max = 50) List<@Valid @NotNull BankQuestion> questions) { }
     public record AssignTemplate(@NotNull @Positive Long studentId, Instant dueAt) { }
+    public record ProblemScore(@NotNull @Positive Long problemId, @NotNull @Min(1) @Max(10000) Integer points) { }
+    public record SaveLinkedTemplate(@NotBlank @Size(max = 200) String title, @Size(max = 5000) String instructions,
+            @NotEmpty @Size(max = 50) List<@Valid @NotNull ProblemScore> problems) { }
 }

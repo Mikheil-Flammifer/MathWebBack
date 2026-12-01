@@ -46,6 +46,25 @@ class HomeworkServiceTest {
     }
 
     @Test
+    void oldQuestionSnapshotsDefaultToOnePoint() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var question = mapper.readValue("{\"problemId\":1,\"questionText\":\"Q\",\"type\":\"OPEN_ANSWER\",\"correctAnswer\":\"a\",\"options\":[]}", HomeworkQuestion.class);
+        assertThat(question.scoreValue()).isEqualTo(1);
+    }
+
+    @Test
+    void awardsOnlyThePointsOfCorrectAnswers() {
+        HomeworkAssignment homework = assignment();
+        homework.setQuestions(List.of(
+                new HomeworkQuestion(7L, "Half?", null, ProblemType.NUMERIC, null, null, "0.5", null, null, null, List.of(), 3),
+                new HomeworkQuestion(8L, "Choose", null, ProblemType.OPEN_ANSWER, null, null, "yes", null, null, null, List.of(), 7)));
+        when(homeworks.findForSubmission(5L, 2L)).thenReturn(Optional.of(homework));
+        var result = service.submit(2L, 5L, new HomeworkRequests.Submit(List.of(new HomeworkAnswer(7L, null, "1/2"), new HomeworkAnswer(8L, null, "no"))));
+        assertThat(result.summary().score()).isEqualTo(3);
+        assertThat(result.summary().totalPoints()).isEqualTo(10);
+    }
+
+    @Test
     void strangerCannotReadAndStudentViewDoesNotContainAnswerKey() throws Exception {
         HomeworkAssignment homework = assignment();
         // A fractional timestamp can contain the same digits as the correct answer.

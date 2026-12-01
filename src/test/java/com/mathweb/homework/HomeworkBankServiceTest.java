@@ -2,11 +2,14 @@ package com.mathweb.homework;
 
 import com.mathweb.entity.Category;
 import com.mathweb.entity.User;
+import com.mathweb.entity.Problem;
+import com.mathweb.enums.DifficultyLevel;
 import com.mathweb.enums.ProblemType;
 import com.mathweb.exception.BadRequestException;
 import com.mathweb.exception.ResourceNotFoundException;
 import com.mathweb.repository.CategoryRepository;
 import com.mathweb.repository.UserRepository;
+import com.mathweb.repository.ProblemRepository;
 import com.mathweb.service.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,9 +30,10 @@ class HomeworkBankServiceTest {
     @Mock UserRepository users;
     @Mock CategoryRepository categories;
     @Mock NotificationService notifications;
+    @Mock ProblemRepository problems;
     HomeworkBankService service;
 
-    @BeforeEach void setup() { service = new HomeworkBankService(templates, assignments, connections, users, categories, notifications); }
+    @BeforeEach void setup() { service = new HomeworkBankService(templates, assignments, connections, users, categories, notifications, problems); }
     private Category category(long id, String name, Category parent) {
         Category category = Category.builder().name(name).parent(parent).build(); category.setId(id); return category;
     }
@@ -70,5 +74,17 @@ class HomeworkBankServiceTest {
         when(templates.findByIdAndTeacherId(4L, 8L)).thenReturn(Optional.of(new HomeworkTemplate()));
         assertThatThrownBy(() -> service.assign(8L, 4L, new HomeworkRequests.AssignTemplate(9L, null))).isInstanceOf(BadRequestException.class);
         verifyNoInteractions(assignments);
+    }
+    @Test void linkedProblemsAreSortedByDifficultyAndKeepTheirOwnPoints() {
+        Category root = category(1, "Algebra", null);
+        Problem hard = Problem.builder().questionText("Hard").problemType(ProblemType.OPEN_ANSWER).difficultyLevel(DifficultyLevel.LEVEL_3_INTERMEDIATE).correctAnswer("x").category(root).build(); hard.setId(11L);
+        Problem easy = Problem.builder().questionText("Easy").problemType(ProblemType.OPEN_ANSWER).difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER).correctAnswer("y").category(root).build(); easy.setId(12L);
+        when(problems.findById(11L)).thenReturn(Optional.of(hard)); when(problems.findById(12L)).thenReturn(Optional.of(easy));
+        when(categories.getReferenceById(1L)).thenReturn(root); when(users.findById(8L)).thenReturn(Optional.of(new User()));
+        when(templates.save(any())).thenAnswer(i -> i.getArgument(0));
+        service.saveLinked(8L, new HomeworkRequests.SaveLinkedTemplate("Practice", null, List.of(new HomeworkRequests.ProblemScore(11L, 7), new HomeworkRequests.ProblemScore(12L, 2))));
+        var saved = org.mockito.ArgumentCaptor.forClass(HomeworkTemplate.class); verify(templates).save(saved.capture());
+        assertThat(saved.getValue().getQuestions()).extracting(HomeworkQuestion::problemId).containsExactly(12L, 11L);
+        assertThat(saved.getValue().getQuestions()).extracting(HomeworkQuestion::scoreValue).containsExactly(2, 7);
     }
 }

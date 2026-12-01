@@ -18,6 +18,7 @@ import java.util.List;
 public class CreateProblemRequest {
 
     private Long questId;
+    private Boolean staffOnly;
 
     @NotBlank(message = "Question text is required")
     @Size(max = 5000, message = "Question text is too long (max 5000 characters)")

@@ -8,6 +8,9 @@ import com.mathweb.exception.BadRequestException;
 import com.mathweb.exception.ResourceNotFoundException;
 import com.mathweb.repository.CategoryRepository;
 import com.mathweb.repository.UserRepository;
+import com.mathweb.repository.ProblemRepository;
+import com.mathweb.entity.Problem;
+import com.mathweb.entity.AnswerOption;
 import com.mathweb.service.NotificationService;
 import com.mathweb.util.AnswerChecker;
 import com.mathweb.util.SanitizationUtil;
@@ -25,12 +28,53 @@ public class HomeworkBankService {
     private final UserRepository users;
     private final CategoryRepository categories;
     private final NotificationService notifications;
+    private final ProblemRepository problems;
 
     public HomeworkBankService(HomeworkTemplateRepository templates, HomeworkRepository assignments,
             TeacherStudentRepository connections, UserRepository users, CategoryRepository categories,
-            NotificationService notifications) {
+            NotificationService notifications, ProblemRepository problems) {
         this.templates = templates; this.assignments = assignments; this.connections = connections;
         this.users = users; this.categories = categories; this.notifications = notifications;
+        this.problems = problems;
+    }
+
+    @Transactional
+    public HomeworkViews.Template saveLinked(Long teacherId, HomeworkRequests.SaveLinkedTemplate request) {
+        Set<Long> seen = new HashSet<>(), roots = new HashSet<>(), subs = new HashSet<>();
+        boolean general = false;
+        record Selected(Problem problem, int points) { }
+        List<Selected> selected = new ArrayList<>();
+        for (var item : request.problems()) {
+            if (!seen.add(item.problemId())) throw new BadRequestException("A problem can only be selected once");
+            Problem problem = problems.findById(item.problemId()).orElseThrow(() -> new ResourceNotFoundException("Problem", item.problemId()));
+            boolean hasSub = false;
+            var assigned = problem.getCategories().isEmpty() && problem.getCategory() != null ? Set.of(problem.getCategory()) : problem.getCategories();
+            if (assigned.isEmpty()) throw new BadRequestException("Every selected problem must have a category");
+            for (Category category : assigned) {
+                if (category.getParent() == null) roots.add(category.getId());
+                else { roots.add(category.getParent().getId()); subs.add(category.getId()); hasSub = true; }
+            }
+            if (!hasSub) general = true;
+            selected.add(new Selected(problem, item.points()));
+        }
+        selected.sort(Comparator.comparing((Selected s) -> s.problem().getDifficultyLevel()).thenComparing(s -> s.problem().getId()));
+        List<HomeworkQuestion> questions = selected.stream().map(s -> {
+            Problem p = s.problem();
+            List<HomeworkQuestion.Option> options = p.getAnswerOptions().stream()
+                    .sorted(Comparator.comparing(AnswerOption::getOrderIndex).thenComparing(AnswerOption::getId))
+                    .map(o -> new HomeworkQuestion.Option(o.getId(), o.getOptionText(), o.getOptionImagePath(), Boolean.TRUE.equals(o.getIsCorrect()))).toList();
+            return new HomeworkQuestion(p.getId(), p.getQuestionText(), p.getQuestionImagePath(), p.getProblemType(),
+                    p.getEmbedType(), p.getEmbedRef(), p.getCorrectAnswer(), p.getAnswerTolerance(), p.getExplanation(),
+                    p.getExplanationImagePath(), options, s.points());
+        }).toList();
+        boolean mixedSubs = subs.size() > 1 || (general && !subs.isEmpty());
+        HomeworkTemplate template = HomeworkTemplate.builder().teacher(user(teacherId))
+                .title(cleanRequired(request.title(), "Homework title is required"))
+                .instructions(SanitizationUtil.cleanText(request.instructions())).questions(questions)
+                .category(roots.size() == 1 ? categories.getReferenceById(roots.iterator().next()) : null)
+                .subcategory(roots.size() == 1 && !mixedSubs && subs.size() == 1 ? categories.getReferenceById(subs.iterator().next()) : null)
+                .mixedSubcategories(roots.size() == 1 && mixedSubs).build();
+        return view(templates.save(template));
     }
 
     @Transactional

@@ -29,6 +29,11 @@ public class HomeworkBankController {
             @Valid @RequestBody HomeworkRequests.SaveTemplate request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Homework saved", service.save(user.getId(), request)));
     }
+    @PostMapping("/from-problems")
+    public ResponseEntity<ApiResponse<HomeworkViews.Template>> saveLinked(@AuthenticationPrincipal UserPrincipal user,
+            @Valid @RequestBody HomeworkRequests.SaveLinkedTemplate request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Homework saved", service.saveLinked(user.getId(), request)));
+    }
     @PostMapping("/{id}/assign")
     public ResponseEntity<ApiResponse<Long>> assign(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
             @Valid @RequestBody HomeworkRequests.AssignTemplate request) {

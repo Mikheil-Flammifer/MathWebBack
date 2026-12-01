@@ -16,6 +16,7 @@ import java.util.List;
 
 @Data
 public class UpdateProblemRequest {
+    private Boolean staffOnly;
 
     @NotBlank(message = "Question text is required")
     @Size(max = 5000, message = "Question text is too long (max 5000 characters)")

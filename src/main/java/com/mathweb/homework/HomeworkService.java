@@ -174,13 +174,15 @@ public class HomeworkService {
         boolean late = h.getDueAt() != null && (h.getSubmittedAt() == null ? Instant.now() : h.getSubmittedAt()).isAfter(h.getDueAt());
         return new HomeworkViews.Summary(h.getId(), h.getTitle(), h.getTeacher().getId(), h.getTeacher().getFullName(),
                 h.getStudent().getId(), h.getStudent().getFullName(), h.getDueAt(), h.getSubmittedAt(), late,
-                h.getCorrectCount(), h.getQuestions().size(), h.getCreatedAt());
+                h.getCorrectCount(), h.getQuestions().size(), h.getCreatedAt(),
+                h.getAnswers() == null ? null : h.getQuestions().stream().filter(q -> h.getAnswers().stream().anyMatch(a -> a.problemId().equals(q.problemId()) && a.correct())).mapToInt(HomeworkQuestion::scoreValue).sum(),
+                h.getQuestions().stream().mapToInt(HomeworkQuestion::scoreValue).sum());
     }
 
     private HomeworkViews.Detail detail(HomeworkAssignment h) {
         List<HomeworkViews.Question> questions = h.getQuestions().stream().map(q -> new HomeworkViews.Question(
                 q.problemId(), q.questionText(), q.questionImagePath(), q.type(), q.embedType(), q.embedRef(),
-                q.options().stream().map(o -> new HomeworkViews.Option(o.id(), o.text(), o.imagePath())).toList())).toList();
+                q.options().stream().map(o -> new HomeworkViews.Option(o.id(), o.text(), o.imagePath())).toList(), q.scoreValue())).toList();
         return new HomeworkViews.Detail(summary(h), h.getInstructions(), questions, h.getAnswers(), h.getTeacherFeedback());
     }
 }

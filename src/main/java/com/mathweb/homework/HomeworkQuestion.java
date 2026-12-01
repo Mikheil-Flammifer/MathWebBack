@@ -10,7 +10,15 @@ public record HomeworkQuestion(
         Long problemId, String questionText, String questionImagePath,
         ProblemType type, EmbedType embedType, String embedRef,
         String correctAnswer, Double tolerance, String explanation,
-        String explanationImagePath, List<Option> options) {
+        String explanationImagePath, List<Option> options, Integer points) {
+
+    public HomeworkQuestion(Long problemId, String questionText, String questionImagePath, ProblemType type,
+                            EmbedType embedType, String embedRef, String correctAnswer, Double tolerance,
+                            String explanation, String explanationImagePath, List<Option> options) {
+        this(problemId, questionText, questionImagePath, type, embedType, embedRef, correctAnswer,
+                tolerance, explanation, explanationImagePath, options, 1);
+    }
+    public int scoreValue() { return points == null ? 1 : points; }
 
     public record Option(Long id, String text, String imagePath, boolean correct) { }
 }

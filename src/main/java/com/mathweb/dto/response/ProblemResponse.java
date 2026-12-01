@@ -17,6 +17,7 @@ import java.util.List;
 public class ProblemResponse {
 
     private Long id;
+    private Boolean staffOnly;
     private String questionText;
     private String questionImagePath;
     private ProblemType problemType;

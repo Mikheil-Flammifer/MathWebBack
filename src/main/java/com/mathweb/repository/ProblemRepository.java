@@ -18,6 +18,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("""
        select p from Problem p left join p.quest q left join p.category primaryCategory
        where (:staff = true or q is null or q.published = true)
+         and (:staff = true or p.staffOnly = false)
          and (:difficulty is null or p.difficultyLevel = :difficulty)
          and (:problemType is null or p.problemType = :problemType)
          and (:source = 'all' or (:source = 'standalone' and q is null)
@@ -52,7 +53,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     List<Problem> findByQuestIdAndType(Long questId, ProblemType type);
 
     @Query("SELECT p.category.id, COUNT(p) FROM Problem p LEFT JOIN p.quest q " +
-            "WHERE p.category IS NOT NULL AND (q IS NULL OR q.published = true) " +
+            "WHERE p.category IS NOT NULL AND p.staffOnly = false AND (q IS NULL OR q.published = true) " +
             "GROUP BY p.category.id")
     List<Object[]> countPublishedByCategory();
 
