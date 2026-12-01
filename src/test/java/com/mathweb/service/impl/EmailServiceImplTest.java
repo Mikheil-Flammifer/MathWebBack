@@ -27,7 +27,7 @@ class EmailServiceImplTest {
                 payloadCipher
         );
 
-        ReflectionTestUtils.setField(service, "appName", "MathWeb");
+        ReflectionTestUtils.setField(service, "appName", "Mathable");
     }
 
     @Test
@@ -66,7 +66,7 @@ class EmailServiceImplTest {
     @Test
     void nullName_doesNotBreakTheBody() {
         assertThat(service.welcomeBody(null))
-                .contains("Welcome to MathWeb");
+                .contains("Welcome to Mathable");
     }
 
     @Test
