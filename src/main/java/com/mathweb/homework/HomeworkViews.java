@@ -20,4 +20,8 @@ public final class HomeworkViews {
                           Integer correctCount, int questionCount, LocalDateTime createdAt) { }
     public record Detail(Summary summary, String instructions, List<Question> questions,
                          List<HomeworkGrader.Result> results, String teacherFeedback) { }
+    public record Template(Long id, String title, String instructions, int questionCount,
+                           Long categoryId, String categoryName, Long subcategoryId, String subcategoryName,
+                           boolean mixedSubcategories) { }
+    public record TemplateDetail(Template summary, List<HomeworkQuestion> questions) { }
 }
