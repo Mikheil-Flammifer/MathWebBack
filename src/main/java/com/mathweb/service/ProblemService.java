@@ -27,10 +27,6 @@ public interface ProblemService {
     List<ProblemResponse> getProblemsByQuest(Long questId, Long userId);
     PageResponse<ProblemResponse> browse(Long userId, Long categoryId, List<Long> categoryIds, DifficultyLevel difficulty, ProblemType problemType,
                                          String source, String progress, int page, int size, String sortBy, boolean descending, String keyword);
-    default PageResponse<ProblemResponse> browse(Long userId, Long categoryId, List<Long> categoryIds, DifficultyLevel difficulty, ProblemType problemType,
-                                         String source, String progress, int page, int size, String sortBy, boolean descending) {
-        return browse(userId, categoryId, categoryIds, difficulty, problemType, source, progress, page, size, sortBy, descending, "");
-    }
     AnswerResultResponse submitAnswer(SubmitAnswerRequest request, Long userId);
     void deleteProblem(Long id);
 }

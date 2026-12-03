@@ -60,7 +60,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         Long id = problems.createProblem(request).getId();
         assertThat(problems.getProblemById(id, student.getId()).getStaffOnly()).isTrue();
         authenticate("ROLE_STUDENT");
-        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true).getContent())
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true, "").getContent())
                 .noneMatch(p -> p.getId().equals(id));
         assertThatThrownBy(() -> problems.getProblemById(id, student.getId())).isInstanceOf(ResourceNotFoundException.class);
         SubmitAnswerRequest answer = new SubmitAnswerRequest(); answer.setProblemId(id); answer.setOpenAnswer("yes");
@@ -89,17 +89,17 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 20, "created", true, "no-such-question-xyz")
                 .getContent()).isEmpty();
-        assertThat(problems.browse(student.getId(), algebra, null, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false)
+        assertThat(problems.browse(student.getId(), algebra, null, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false, "")
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "all", 0, 20, "category", false)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "all", 0, 20, "category", false, "")
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         var detail = problems.getProblemById(id, student.getId());
         assertThat(detail.getQuestId()).isNull();
         assertThat(detail.getCorrectAnswer()).isNull();
         assertThat(detail.getCategories()).hasSize(3);
-        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.NUMERIC, "standalone", "unfinished", 0, 20, "created", true, "")
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, ProblemType.MULTIPLE_CHOICE, "all", "all", 0, 20, "created", true, "")
                 .getContent()).noneMatch(p -> p.getId().equals(id));
         SubmitAnswerRequest answer = new SubmitAnswerRequest();
         answer.setProblemId(id);
@@ -107,16 +107,16 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         var result = problems.submitAnswer(answer, student.getId());
         assertThat(result.getCorrect()).isTrue();
         assertThat(result.getQuestCompleted()).isFalse();
-        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true, "")
                 .getContent()).anyMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "unfinished", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "unfinished", 0, 20, "created", true, "")
                 .getContent()).noneMatch(p -> p.getId().equals(id));
-        assertThat(problems.browse(student.getId(), geometry, null, null, null, "quest", "all", 0, 20, "created", true)
+        assertThat(problems.browse(student.getId(), geometry, null, null, null, "quest", "all", 0, 20, "created", true, "")
                 .getContent()).noneMatch(p -> p.getId().equals(id));
         User other = users.save(User.builder().firstName("Other").lastName("Student")
                 .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
                 .active(true).emailVerified(true).build());
-        assertThat(problems.browse(other.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true)
+        assertThat(problems.browse(other.getId(), geometry, null, null, null, "all", "completed", 0, 20, "created", true, "")
                 .getContent()).noneMatch(p -> p.getId().equals(id));
     }
 
@@ -138,7 +138,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .problemType(ProblemType.NUMERIC).difficultyLevel(DifficultyLevel.LEVEL_1_BEGINNER)
                 .correctAnswer("1").category(category).categories(Set.of(category)).quest(draft).build());
         authenticate("ROLE_STUDENT");
-        var result = problems.browse(student.getId(), category.getId(), null, null, null, "all", "all", 0, 20, "difficulty", false).getContent();
+        var result = problems.browse(student.getId(), category.getId(), null, null, null, "all", "all", 0, 20, "difficulty", false, "").getContent();
         assertThat(result).noneMatch(p -> p.getId().equals(hidden.getId()));
         var entry = result.stream().filter(p -> p.getId().equals(locked.getId())).findFirst().orElseThrow();
         assertThat(entry.getLocked()).isTrue();
@@ -161,11 +161,11 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         Problem untagged = catalogProblem("Untagged", null, Set.of());
         authenticate("ROLE_STUDENT");
 
-        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true)
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 100, "created", true, "")
                 .getContent()).anyMatch(p -> p.getId().equals(untagged.getId()));
 
         var allThree = problems.browse(student.getId(), null, List.of(a.getId(), b.getId(), c.getId()),
-                null, null, "all", "all", 0, 1, "difficulty", false);
+                null, null, "all", "all", 0, 1, "difficulty", false, "");
         assertThat(allThree.getTotalElements()).isEqualTo(1);
         assertThat(allThree.getContent()).extracting(p -> p.getId()).containsExactly(all.getId());
         mvc.perform(get("/api/problems").param("categoryIds", a.getId().toString(), b.getId().toString(), c.getId().toString())
@@ -174,11 +174,11 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(all.getId()));
         var firstTwo = problems.browse(student.getId(), null, List.of(a.getId(), b.getId()),
-                null, null, "all", "all", 0, 1, "difficulty", false);
+                null, null, "all", "all", 0, 1, "difficulty", false, "");
         assertThat(firstTwo.getTotalElements()).isEqualTo(2);
         assertThat(firstTwo.getTotalPages()).isEqualTo(2);
         var secondPage = problems.browse(student.getId(), parent.getId(), List.of(a.getId(), b.getId()),
-                null, null, "all", "all", 1, 1, "difficulty", false);
+                null, null, "all", "all", 1, 1, "difficulty", false, "");
         assertThat(secondPage.getContent()).extracting(p -> p.getId()).containsExactly(partial.getId());
     }
 
@@ -202,7 +202,7 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> problems.createProblem(request)).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("one main category");
         assertThatThrownBy(() -> problems.browse(1L, null, List.of(algebra, geometry), null, null,
-                "all", "all", 0, 20, "difficulty", false)).isInstanceOf(BadRequestException.class)
+                "all", "all", 0, 20, "difficulty", false, "")).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("one main category");
     }
 
