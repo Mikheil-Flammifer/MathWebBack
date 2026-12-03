@@ -21,6 +21,8 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
          and (:staff = true or p.staffOnly = false)
          and (:difficulty is null or p.difficultyLevel = :difficulty)
          and (:problemType is null or p.problemType = :problemType)
+         and (:keyword = '' or (q is null and locate(:keyword, lower(coalesce(p.questionText, ''))) > 0)
+              or (:staff = true and locate(:keyword, lower(coalesce(p.questionText, ''))) > 0))
          and (:source = 'all' or (:source = 'standalone' and q is null)
               or (:source = 'quest' and q is not null))
          and (:progress = 'all'
@@ -38,7 +40,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                          @Param("categoryIds") List<Long> categoryIds, @Param("noCategoryFilter") boolean noCategoryFilter,
                          @Param("problemType") ProblemType problemType,
                          @Param("source") String source, @Param("progress") String progress,
-                         @Param("userId") Long userId, Pageable pageable);
+                         @Param("userId") Long userId, @Param("keyword") String keyword, Pageable pageable);
 
     List<Problem> findByQuestIdOrderByOrderIndexAsc(Long questId);
 

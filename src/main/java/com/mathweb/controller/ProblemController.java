@@ -42,13 +42,14 @@ public class ProblemController {
             @RequestParam(required = false) ProblemType problemType,
             @RequestParam(defaultValue = "all") String source,
             @RequestParam(defaultValue = "all") String progress,
+            @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "difficulty") String sortBy,
             @RequestParam(defaultValue = "false") boolean descending,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.success("Problems retrieved",
-                problemService.browse(principal.getId(), categoryId, categoryIds, difficulty, problemType, source, progress, page, size, sortBy, descending)));
+                problemService.browse(principal.getId(), categoryId, categoryIds, difficulty, problemType, source, progress, page, size, sortBy, descending, keyword)));
     }
 
     @GetMapping("/quest/{questId}")

@@ -85,6 +85,10 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         Long id = problems.createProblem(request).getId();
 
         authenticate("ROLE_STUDENT");
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 20, "created", true, " CATALOG QUESTION ")
+                .getContent()).anyMatch(p -> p.getId().equals(id));
+        assertThat(problems.browse(student.getId(), null, null, null, null, "all", "all", 0, 20, "created", true, "no-such-question-xyz")
+                .getContent()).isEmpty();
         assertThat(problems.browse(student.getId(), algebra, null, DifficultyLevel.LEVEL_2_ELEMENTARY, null, "all", "all", 0, 20, "difficulty", false)
                 .getContent()).anyMatch(p -> p.getId().equals(id));
         assertThat(problems.browse(student.getId(), geometry, null, null, null, "all", "all", 0, 20, "category", false)
