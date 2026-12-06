@@ -28,8 +28,8 @@ public class RateLimitService {
                 "Too many login attempts. Please wait 15 minutes.");
     }
 
-    public void checkIpRate(String action, int maxAttempts, String message) {
-        check(action + ":ip", clientIp(), maxAttempts, message);
+    public void checkIpRate(String action, String clientIp, int maxAttempts, String message) {
+        check(action + ":ip", clientIp, maxAttempts, message);
     }
 
     public void checkAccountRate(String action, Long accountId,

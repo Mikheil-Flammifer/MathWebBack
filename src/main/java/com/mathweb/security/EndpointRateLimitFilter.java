@@ -72,25 +72,27 @@ public class EndpointRateLimitFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         try {
             String path = request.getRequestURI();
+            // This filter runs before RequestContextHolder is populated. Use the
+            // request passed down the chain, after any trusted proxy processing.
 
             if (path.equals("/api/paddle/checkout")) {
                 rateLimitService.checkIpRate(
-                        "checkout", 20,
+                        "checkout", request.getRemoteAddr(), 20,
                         "Too many checkout requests. Please wait."
                 );
             } else if (path.startsWith("/api/comments")) {
                 rateLimitService.checkIpRate(
-                        "comment", 30,
+                        "comment", request.getRemoteAddr(), 30,
                         "Too many comment requests. Please wait."
                 );
             } else if (path.contains("/stream")) {
                 rateLimitService.checkIpRate(
-                        "stream", 120,
+                        "stream", request.getRemoteAddr(), 120,
                         "Too many streaming requests. Please wait."
                 );
             } else {
                 rateLimitService.checkIpRate(
-                        "auth", 20,
+                        "auth", request.getRemoteAddr(), 20,
                         "Too many requests. Please wait."
                 );
             }
