@@ -30,7 +30,7 @@ public class JwtTokenProvider {
         return buildToken(
                 String.valueOf(userPrincipal.getId()),
                 userPrincipal.getEmail(),
-                accessTokenExpiration, "access"
+                accessTokenExpiration, "access", userPrincipal.getSessionVersion()
         );
     }
 
@@ -38,11 +38,11 @@ public class JwtTokenProvider {
         return buildToken(
                 String.valueOf(userPrincipal.getId()),
                 userPrincipal.getEmail(),
-                refreshTokenExpiration, "refresh"
+                refreshTokenExpiration, "refresh", userPrincipal.getSessionVersion()
         );
     }
 
-    private String buildToken(String subject, String email, long expiration, String type) {
+    private String buildToken(String subject, String email, long expiration, String type, long sessionVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);
 
@@ -53,6 +53,7 @@ public class JwtTokenProvider {
                 .subject(subject)
                 .claim("email", email)
                 .claim("token_type", type)
+                .claim("session_version", sessionVersion)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey())
@@ -76,6 +77,12 @@ public class JwtTokenProvider {
 
     public String getTokenId(String token) {
         return parseClaims(token).getId();
+    }
+
+    public long getSessionVersion(String token) {
+        Number version = parseClaims(token).get("session_version", Number.class);
+        // Existing typed access tokens predate this claim and belong to version zero.
+        return version == null ? 0L : version.longValue();
     }
 
     // ===== VALIDATE =====

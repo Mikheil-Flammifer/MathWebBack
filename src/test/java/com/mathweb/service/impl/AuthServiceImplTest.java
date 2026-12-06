@@ -403,7 +403,7 @@ class AuthServiceImplTest {
         request.setCode("123456");
         request.setNewPassword("newPassword123");
 
-        when(userRepository.findByEmail("john@example.com"))
+        when(userRepository.findByEmailForUpdate("john@example.com"))
                 .thenReturn(Optional.of(user));
         when(otpCodeRepository.findTopByUserAndPurposeAndUsedFalseOrderByCreatedAtDesc(
                 user, "PASSWORD_RESET")).thenReturn(Optional.of(otp));
@@ -413,6 +413,7 @@ class AuthServiceImplTest {
         authService.resetPassword(request);
 
         assertThat(otp.getUsed()).isTrue();
+        assertThat(user.getSessionVersion()).isEqualTo(1);
         verify(refreshTokenRepository).revokeAllByUser(user);
     }
 

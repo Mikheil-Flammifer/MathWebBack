@@ -14,6 +14,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -95,6 +97,26 @@ class PaddleWebhookControllerTest {
 
     private static int status(ResponseEntity<?> response) {
         return response.getStatusCode().value();
+    }
+
+    @Test
+    void oversizedWebhookIsRejectedBeforeSignatureVerificationEvenWithoutContentLength() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContent(new byte[PaddleWebhookController.MAX_WEBHOOK_BYTES + 1]);
+        HttpServletRequestWrapper chunked = new HttpServletRequestWrapper(request) {
+            @Override public long getContentLengthLong() { return -1; }
+        };
+        assertThat(status(controller.receive(SIGNATURE, chunked))).isEqualTo(413);
+        verifyNoInteractions(signatureVerifier, inboxService);
+    }
+
+    @Test
+    void boundedWebhookPassesTheExactBytesToSignatureVerification() throws Exception {
+        byte[] body = objectMapper.writeValueAsBytes(validEvent());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContent(body);
+        assertThat(status(controller.receive(SIGNATURE, request))).isEqualTo(200);
+        verify(signatureVerifier).verify(SIGNATURE, body);
     }
 
     @Nested

@@ -83,6 +83,7 @@ class JwtTokenProviderTest {
         assertTrue(jwtTokenProvider.validateAccessToken(access));
         assertFalse(jwtTokenProvider.validateAccessToken(refresh));
         assertFalse(jwtTokenProvider.validateAccessToken(untyped));
+        assertEquals(0L, jwtTokenProvider.getSessionVersion(access));
     }
 
     @Test

@@ -27,6 +27,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +46,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *    401 = not authenticated, anything else = the JWT filter accepted the caller.
  */
 class AuthFlowIT extends AbstractIntegrationTest {
+
+    @Test
+    void oversizedWebhookIsRejectedBeforeSignatureProcessing() throws Exception {
+        mockMvc.perform(post("/api/paddle/webhook").contentType(MediaType.APPLICATION_JSON)
+                .content(new byte[1_048_577]))
+                .andExpect(status().isPayloadTooLarge());
+    }
+
+    @Test
+    void signedWebhookStillReachesTheInbox() throws Exception {
+        String timestamp = Long.toString(java.time.Instant.now().getEpochSecond());
+        String body = objectMapper.writeValueAsString(Map.of("event_id", "evt_test_" + UUID.randomUUID(),
+                "event_type", "test.ping", "occurred_at", java.time.Instant.now().toString()));
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec("test-webhook-secret".getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = java.util.HexFormat.of().formatHex(mac.doFinal((timestamp + ":" + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        mockMvc.perform(post("/api/paddle/webhook").contentType(MediaType.APPLICATION_JSON)
+                .header("Paddle-Signature", "ts=" + timestamp + ";h1=" + signature).content(body))
+                .andExpect(status().isOk());
+    }
 
     private static final String PASSWORD = "Str0ngPass!234";
     private static final String XHR = "XMLHttpRequest";
@@ -645,6 +666,20 @@ class AuthFlowIT extends AbstractIntegrationTest {
         private static final String NEW_PASSWORD = "N3wStrongPass!567";
 
         @Test
+        void passwordChangeImmediatelyInvalidatesExistingAccessTokens() throws Exception {
+            String email = uniqueEmail();
+            createVerifiedUser(email, PASSWORD);
+            MvcResult loggedIn = login(email, PASSWORD);
+            Cookie oldAccess = cookie(loggedIn, AuthCookieService.ACCESS);
+            mockMvc.perform(put("/api/users/me/password").cookie(oldAccess)
+                    .header("X-Requested-With", XHR).contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD))))
+                    .andExpect(status().isOk());
+            probe(oldAccess).andExpect(status().isUnauthorized());
+            assertNot401(probe(cookie(login(email, NEW_PASSWORD), AuthCookieService.ACCESS)));
+        }
+
+        @Test
         void forgotPassword_answersTheSame_forKnownAndUnknownEmails() throws Exception {
             String known = uniqueEmail();
             createVerifiedUser(known, PASSWORD);
@@ -661,7 +696,9 @@ class AuthFlowIT extends AbstractIntegrationTest {
         void resetPassword_changesThePassword_andKillsExistingSessions() throws Exception {
             String email = uniqueEmail();
             User user = createVerifiedUser(email, PASSWORD);
-            Cookie oldRefresh = cookie(login(email, PASSWORD), AuthCookieService.REFRESH);
+            MvcResult originalLogin = login(email, PASSWORD);
+            Cookie oldRefresh = cookie(originalLogin, AuthCookieService.REFRESH);
+            Cookie oldAccess = cookie(originalLogin, AuthCookieService.ACCESS);
 
             postJson("/api/auth/forgot-password", Map.of("email", email)).andExpect(status().isOk());
             String code = latestOtp(email, "PASSWORD_RESET");
@@ -669,6 +706,8 @@ class AuthFlowIT extends AbstractIntegrationTest {
             postJson("/api/auth/reset-password", Map.of(
                     "email", email, "code", code, "newPassword", NEW_PASSWORD))
                     .andExpect(status().isOk());
+
+            probe(oldAccess).andExpect(status().isUnauthorized());
 
             mockMvc.perform(get(PROBE).header("Authorization", "Bearer " + oldRefresh.getValue()))
                     .andExpect(status().isUnauthorized());

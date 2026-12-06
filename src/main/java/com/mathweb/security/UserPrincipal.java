@@ -22,6 +22,7 @@ public class UserPrincipal implements UserDetails {
     private Collection<? extends GrantedAuthority> authorities;
     private boolean emailVerified;
     private boolean active;
+    private long sessionVersion;
 
     public static UserPrincipal fromUser(User user) {
         return UserPrincipal.builder()
@@ -31,6 +32,7 @@ public class UserPrincipal implements UserDetails {
                 .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
                 .emailVerified(user.getEmailVerified())
                 .active(user.getActive())
+                .sessionVersion(user.getSessionVersion())
                 .build();
     }
 

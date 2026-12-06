@@ -363,7 +363,7 @@ public class AuthServiceImpl implements AuthService {
 
         rateLimitService.checkPasswordResetRate(email);
 
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmailForUpdate(email)
                 .orElseThrow(() ->
                         new OtpException("Invalid or expired code"));
 
@@ -379,6 +379,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPasswordHash(
                 passwordEncoder.encode(request.getNewPassword())
         );
+        user.setSessionVersion(user.getSessionVersion() + 1);
 
         userRepository.save(user);
         refreshTokenRepository.revokeAllByUser(user);

@@ -416,7 +416,7 @@ class UserServiceImplTest {
         request.setCurrentPassword("old-password");
         request.setNewPassword("new-password");
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("old-password", "encoded-password")).thenReturn(true);
         when(passwordEncoder.encode("new-password")).thenReturn("new-encoded-password");
         when(userRepository.save(user)).thenReturn(user);
@@ -424,6 +424,7 @@ class UserServiceImplTest {
         userService.changePassword(1L, request);
 
         assertThat(user.getPasswordHash()).isEqualTo("new-encoded-password");
+        assertThat(user.getSessionVersion()).isEqualTo(1);
         verify(userRepository).save(user);
         verify(refreshTokenRepository).revokeAllByUser(user);
     }
@@ -434,7 +435,7 @@ class UserServiceImplTest {
         request.setCurrentPassword("wrong-password");
         request.setNewPassword("new-password");
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong-password", "encoded-password")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changePassword(1L, request))

@@ -201,7 +201,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(),
@@ -211,6 +211,7 @@ public class UserServiceImpl implements UserService {
 
         user.setPasswordHash(
                 passwordEncoder.encode(request.getNewPassword()));
+        user.setSessionVersion(user.getSessionVersion() + 1);
         userRepository.save(user);
         refreshTokenRepository.revokeAllByUser(user);
         log.info("Password changed for user {}", userId);

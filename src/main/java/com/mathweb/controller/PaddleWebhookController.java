@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +22,7 @@ public class PaddleWebhookController {
 
     private static final Logger log =
             LoggerFactory.getLogger(PaddleWebhookController.class);
+    static final int MAX_WEBHOOK_BYTES = 1_048_576;
 
     private final PaddleSignatureVerifier signatureVerifier;
     private final PaddleWebhookInboxService inboxService;
@@ -37,13 +39,24 @@ public class PaddleWebhookController {
     }
 
     @PostMapping("/webhook")
-    public ResponseEntity<Void> handle(
+    public ResponseEntity<Void> receive(
             @RequestHeader(
                     value = "Paddle-Signature",
                     required = false
             ) String signature,
-            @RequestBody byte[] body
-    ) {
+            HttpServletRequest request
+    ) throws IOException {
+        if (request.getContentLengthLong() > MAX_WEBHOOK_BYTES) {
+            return ResponseEntity.status(413).build();
+        }
+        byte[] body = request.getInputStream().readNBytes(MAX_WEBHOOK_BYTES + 1);
+        if (body.length > MAX_WEBHOOK_BYTES) {
+            return ResponseEntity.status(413).build();
+        }
+        return handle(signature, body);
+    }
+
+    public ResponseEntity<Void> handle(String signature, byte[] body) {
         if (!signatureVerifier.verify(signature, body)) {
             log.warn("Paddle webhook rejected: invalid signature");
             return ResponseEntity.status(401).build();
