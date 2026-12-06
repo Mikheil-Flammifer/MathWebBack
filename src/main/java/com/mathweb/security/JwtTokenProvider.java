@@ -30,7 +30,7 @@ public class JwtTokenProvider {
         return buildToken(
                 String.valueOf(userPrincipal.getId()),
                 userPrincipal.getEmail(),
-                accessTokenExpiration
+                accessTokenExpiration, "access"
         );
     }
 
@@ -38,11 +38,11 @@ public class JwtTokenProvider {
         return buildToken(
                 String.valueOf(userPrincipal.getId()),
                 userPrincipal.getEmail(),
-                refreshTokenExpiration
+                refreshTokenExpiration, "refresh"
         );
     }
 
-    private String buildToken(String subject, String email, long expiration) {
+    private String buildToken(String subject, String email, long expiration, String type) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);
 
@@ -52,6 +52,7 @@ public class JwtTokenProvider {
                 .id(UUID.randomUUID().toString())
                 .subject(subject)
                 .claim("email", email)
+                .claim("token_type", type)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey())
@@ -89,6 +90,15 @@ public class JwtTokenProvider {
             log.warn("Invalid JWT token: {}", e.getMessage());
         }
         return false;
+    }
+
+    /** Only explicitly typed access tokens are accepted for API authentication. */
+    public boolean validateAccessToken(String token) {
+        try {
+            return "access".equals(parseClaims(token).get("token_type", String.class));
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     // ===== HELPERS =====

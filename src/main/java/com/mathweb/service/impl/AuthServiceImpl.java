@@ -409,7 +409,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         try {
-            if (!jwtTokenProvider.validateToken(token)) {
+            if (!jwtTokenProvider.validateAccessToken(token)) {
                 return;
             }
 

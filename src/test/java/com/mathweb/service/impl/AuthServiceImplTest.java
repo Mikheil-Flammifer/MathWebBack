@@ -439,7 +439,7 @@ class AuthServiceImplTest {
         String token = "valid-access-token";
         Date expiration = new Date(System.currentTimeMillis() + 60_000);
 
-        when(jwtTokenProvider.validateToken(token)).thenReturn(true);
+        when(jwtTokenProvider.validateAccessToken(token)).thenReturn(true);
         when(jwtTokenProvider.getExpirationFromToken(token)).thenReturn(expiration);
         when(jwtTokenProvider.getTokenId(token)).thenReturn("test-jti");
 
@@ -456,7 +456,7 @@ class AuthServiceImplTest {
 
     @Test
     void logout_ignoresInvalidToken() {
-        when(jwtTokenProvider.validateToken("invalid-token")).thenReturn(false);
+        when(jwtTokenProvider.validateAccessToken("invalid-token")).thenReturn(false);
 
         authService.logout("invalid-token");
 

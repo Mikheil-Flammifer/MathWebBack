@@ -392,6 +392,30 @@ class AuthFlowIT extends AbstractIntegrationTest {
         }
 
         @Test
+        void repeatedFailedLoginsPersistAndEventuallyReachTheLimit() throws Exception {
+            String email = uniqueEmail();
+            createVerifiedUser(email, PASSWORD);
+            for (int i = 0; i < 5; i++) {
+                assertThat(login(email, "WrongPass!999").getResponse().getStatus()).isEqualTo(401);
+            }
+            assertThat(login(email, "WrongPass!999").getResponse().getStatus()).isEqualTo(429);
+        }
+
+        @Test
+        void refreshTokenCannotAuthenticateAsBearerEvenBeforeRevocation() throws Exception {
+            String email = uniqueEmail();
+            createVerifiedUser(email, PASSWORD);
+            MvcResult loggedIn = login(email, PASSWORD);
+            Cookie refresh = cookie(loggedIn, AuthCookieService.REFRESH);
+            Cookie access = cookie(loggedIn, AuthCookieService.ACCESS);
+            mockMvc.perform(get(PROBE).header("Authorization", "Bearer " + refresh.getValue()))
+                    .andExpect(status().isUnauthorized());
+            postXhr("/api/auth/logout", access, refresh).andExpect(status().isOk());
+            mockMvc.perform(get(PROBE).header("Authorization", "Bearer " + refresh.getValue()))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
         void accessCookie_authenticatesTheCaller() throws Exception {
             String email = uniqueEmail();
             createVerifiedUser(email, PASSWORD);
@@ -472,6 +496,9 @@ class AuthFlowIT extends AbstractIntegrationTest {
             Cookie otherSession = cookie(login(email, PASSWORD), AuthCookieService.REFRESH);
             Cookie rotated = cookie(postXhr("/api/auth/refresh", oldRefresh)
                     .andExpect(status().isOk()).andReturn(), AuthCookieService.REFRESH);
+
+            mockMvc.perform(get(PROBE).header("Authorization", "Bearer " + oldRefresh.getValue()))
+                    .andExpect(status().isUnauthorized());
 
             scheduledTaskService.cleanupExpiredRefreshTokens();
 
@@ -642,6 +669,9 @@ class AuthFlowIT extends AbstractIntegrationTest {
             postJson("/api/auth/reset-password", Map.of(
                     "email", email, "code", code, "newPassword", NEW_PASSWORD))
                     .andExpect(status().isOk());
+
+            mockMvc.perform(get(PROBE).header("Authorization", "Bearer " + oldRefresh.getValue()))
+                    .andExpect(status().isUnauthorized());
 
             // Old password is dead, new one works
             assertThat(login(email, PASSWORD).getResponse().getStatus()).isBetween(400, 401);

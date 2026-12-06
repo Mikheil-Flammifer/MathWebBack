@@ -5,6 +5,8 @@ import com.mathweb.util.TokenHashUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -23,6 +25,7 @@ public class RateLimitService {
                 "Too many OTP requests. Please wait 15 minutes.");
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = TooManyRequestsException.class)
     public void checkLoginRate(String email) {
         checkBoth("login", normalize(email), 5,
                 "Too many login attempts. Please wait 15 minutes.");
@@ -40,7 +43,8 @@ public class RateLimitService {
 
     public void resetLoginRate(String email) {
         delete("login:account", normalize(email));
-        delete("login:ip", clientIp());
+        // Keep the shared IP bucket: a successful login must not reset other
+        // attempts made from that network.
     }
 
     public void cleanupExpiredEntries() {

@@ -71,7 +71,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private boolean isUsable(String token) {
         if (!StringUtils.hasText(token)) return false;
         try {
-            return jwtTokenProvider.validateToken(token)
+            return jwtTokenProvider.validateAccessToken(token)
                     && !tokenBlacklistService.isBlacklisted(
                     jwtTokenProvider.getTokenId(token)
             );

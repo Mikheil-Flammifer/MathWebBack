@@ -71,6 +71,21 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    void onlyExplicitAccessTokensAreValidForApiAccess() {
+        UserPrincipal user = UserPrincipal.builder().id(1L).email("test@example.com")
+                .password("password").authorities(Collections.emptyList())
+                .emailVerified(true).active(true).build();
+        String access = jwtTokenProvider.generateAccessToken(user);
+        String refresh = jwtTokenProvider.generateRefreshToken(user);
+        String untyped = Jwts.builder().subject("1").id("legacy")
+                .expiration(new Date(System.currentTimeMillis() + 60000))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(testSecret))).compact();
+        assertTrue(jwtTokenProvider.validateAccessToken(access));
+        assertFalse(jwtTokenProvider.validateAccessToken(refresh));
+        assertFalse(jwtTokenProvider.validateAccessToken(untyped));
+    }
+
+    @Test
     void testGetUserIdFromToken() {
         UserPrincipal userPrincipal = UserPrincipal.builder()
                 .id(123L)
