@@ -68,15 +68,19 @@ public final class ExamDiagnostics {
                                             Map<String,Double> levels, Set<Long> seen) {
         Map<String,List<ExamQuestion>> groups = new TreeMap<>();
         for (var q:pool) groups.computeIfAbsent(q.domain(), k->new ArrayList<>()).add(q);
-        for(var entry:groups.entrySet()) {
-            double target=levels.getOrDefault(entry.getKey(), track.equals("OLYMPIAD") ? 5.0 : 3.0);
-            Collections.shuffle(entry.getValue());
-            entry.getValue().sort(Comparator.comparingDouble(q -> Math.abs(q.difficulty()-target)
-                    + (seen.contains(q.problem().problemId()) ? 10 : 0)));
-        }
+        groups.values().forEach(Collections::shuffle);
+        int[] spread={-2,-1,1,2,0};
         List<ExamQuestion> selected=new ArrayList<>();
         for(int round=0;selected.size()<count;round++) {
-            for(var group:groups.values()) if(round<group.size() && selected.size()<count) selected.add(group.get(round));
+            for(var entry:groups.entrySet()) {
+                var group=entry.getValue();
+                if(group.isEmpty() || selected.size()>=count) continue;
+                double target=levels.getOrDefault(entry.getKey(),track.equals("OLYMPIAD") ? 5.0 : 3.0);
+                double desired=Math.max(1,Math.min(7,target+spread[round%spread.length]));
+                var next=group.stream().min(Comparator.comparingDouble(q -> Math.abs(q.difficulty()-desired)
+                        + (seen.contains(q.problem().problemId()) ? 10 : 0))).orElseThrow();
+                selected.add(next); group.remove(next);
+            }
         }
         Collections.shuffle(selected);
         return selected;

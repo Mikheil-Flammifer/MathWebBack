@@ -42,4 +42,13 @@ class ExamDiagnosticsTest {
         assertThat(selected.stream().filter(q->q.domain().equals("algebra")).map(ExamQuestion::difficulty)).contains(5,7).doesNotContain(6);
         assertThat(selected.stream().filter(q->q.domain().equals("geometry")).map(ExamQuestion::difficulty)).containsExactlyInAnyOrder(1,2,3);
     }
+    @Test void firstAssessmentSamplesEasyAndHardQuestionsPerDomain() {
+        var pool=new ArrayList<ExamQuestion>();
+        for(long i=1;i<=7;i++) { pool.add(question(i,"algebra",(int)i)); pool.add(question(i+7,"geometry",(int)i)); }
+        var selected=ExamDiagnostics.select(pool,8,"SCHOOL",Map.of(),Set.of());
+        for(String domain:List.of("algebra","geometry")) {
+            var difficulties=selected.stream().filter(q->q.domain().equals(domain)).map(ExamQuestion::difficulty).toList();
+            assertThat(difficulties).contains(1,2,4,5);
+        }
+    }
 }

@@ -17,6 +17,9 @@ modified and no exams are assigned by the migration or seed script.
    school or olympiad track, duration, question count, and private problem pool.
    Label custom items with a consistent domain and skill, such as
    `geometry / similar triangles`.
+   The seed now contains 120 private problems, 24 in each template. It can be
+   rerun to expand an older 15-problem template without creating duplicate
+   problems. Existing assignments keep their original question snapshots.
 4. Include at least three items per domain and enough slots to cover them. Aim for
    six to ten items per domain across different difficulty levels. A pool larger
    than the exam permits fresh follow-up forms.
@@ -69,8 +72,8 @@ answers count as zero in the ordinary exam percentage but do not enter the
 ability likelihood. Speed does not increase or decrease the ability estimate.
 
 Question selection adapts **between assessments**, not during an attempt. It
-balances domains, targets the most recent eligible estimate for each domain,
-and prioritizes unseen items. Initial target levels are 3 for school and 5 for
+balances domains, samples a spread of difficulty around the most recent eligible
+estimate for each domain, and prioritizes unseen items. Initial target levels are 3 for school and 5 for
 olympiad preparation. Only fully answered submitted/timed-out attempts influence
 future targeting. School and olympiad history are kept separate, as are teachers.
 
