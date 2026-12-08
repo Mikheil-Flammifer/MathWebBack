@@ -1,8 +1,9 @@
 # Diagnostic exams
 
 The frontend exposes `/exams` to students and staff. The API lives at `/api/exams`.
-Deploy both repositories together; Flyway migration V36 creates the assignment and
-attempt tables. No existing student data is modified and no sample exams are assigned.
+Deploy both repositories together; Flyway migrations V36 and V37 create the
+assignment, attempt, and reusable template tables. No existing student data is
+modified and no exams are assigned by the migration or seed script.
 
 ## Teacher workflow
 
@@ -10,9 +11,12 @@ attempt tables. No existing student data is modified and no sample exams are ass
 2. Create staff-only problems using the existing problem editor. Exams support
    numeric answers (including fractions), exact text answers, multiple choice,
    and question/option images. Interactive embeds are excluded.
-3. Choose **Exams → Assign exam**, the student, school or olympiad track, duration,
-   question count, and private problem pool. Label each item with a consistent
-   domain and skill, such as `geometry / similar triangles`.
+3. Load `diagnostic-exams-seed.sql` after migration V36 to make five prepared
+   exam templates available. Choose **Exams → Assign exam**, then select a
+   template and connected student. For a custom exam, choose the student,
+   school or olympiad track, duration, question count, and private problem pool.
+   Label custom items with a consistent domain and skill, such as
+   `geometry / similar triangles`.
 4. Include at least three items per domain and enough slots to cover them. Aim for
    six to ten items per domain across different difficulty levels. A pool larger
    than the exam permits fresh follow-up forms.

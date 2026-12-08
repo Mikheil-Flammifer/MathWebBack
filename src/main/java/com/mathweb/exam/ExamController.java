@@ -14,6 +14,10 @@ public class ExamController {
     @GetMapping public ApiResponse<PageResponse<ExamViews.Summary>> list(@AuthenticationPrincipal UserPrincipal u,@RequestParam(defaultValue="0") int page) { return ApiResponse.success("Exams",service.list(u.getId(),page)); }
     @PostMapping @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
     public ApiResponse<ExamViews.Detail> create(@AuthenticationPrincipal UserPrincipal u,@Valid @RequestBody ExamRequests.Create r) { return ApiResponse.success("Exam assigned",service.create(u.getId(),r)); }
+    @GetMapping("/templates") @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public ApiResponse<List<ExamViews.Template>> templates() { return ApiResponse.success("Exam templates",service.templates()); }
+    @PostMapping("/templates/{code}/assign") @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public ApiResponse<ExamViews.Detail> assignTemplate(@AuthenticationPrincipal UserPrincipal u,@PathVariable String code,@Valid @RequestBody ExamRequests.AssignTemplate r) { return ApiResponse.success("Exam assigned",service.assignTemplate(u.getId(),code,r.studentId())); }
     @GetMapping("/{id}") public ApiResponse<ExamViews.Detail> get(@AuthenticationPrincipal UserPrincipal u,@PathVariable Long id) { return ApiResponse.success("Exam",service.get(u.getId(),id)); }
     @GetMapping("/{id}/history") public ApiResponse<List<ExamViews.History>> history(@AuthenticationPrincipal UserPrincipal u,@PathVariable Long id) { return ApiResponse.success("Progress",service.history(u.getId(),id)); }
     @PostMapping("/{id}/start") @PreAuthorize("hasRole('STUDENT')")

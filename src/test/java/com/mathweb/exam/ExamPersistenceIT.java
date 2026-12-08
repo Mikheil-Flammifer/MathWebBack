@@ -37,6 +37,7 @@ class ExamPersistenceIT {
     @Autowired ProblemRepository problems;
     @Autowired TeacherStudentRepository connections;
     @Autowired ExamAttemptRepository attempts;
+    @Autowired ExamTemplateRepository templates;
     @Autowired EntityManager em;
     @MockBean NotificationService notifications;
     @Test void migrationSnapshotAnswerReportAndRetakeRoundTrip() {
@@ -50,6 +51,14 @@ class ExamPersistenceIT {
         }
         Long teacherId=teacher.getId(), studentId=student.getId();
         var assigned=service.create(teacherId,new ExamRequests.Create(studentId,"Diagnostic","SCHOOL",30,8,items));
+        ExamTemplate template=new ExamTemplate(); template.setCode("test_foundations"); template.setTitle("Prepared diagnostic");
+        template.setTrack("SCHOOL"); template.setDurationMinutes(30); template.setQuestionCount(8);
+        template.setPool(problems.findAllById(items.stream().map(ExamRequests.Item::problemId).toList()).stream()
+                .map(p->new ExamQuestion("algebra","basics",3,new HomeworkQuestion(p.getId(),p.getQuestionText(),null,
+                        p.getProblemType(),null,null,p.getCorrectAnswer(),null,null,null,List.of()))).toList());
+        templates.save(template); em.flush(); em.clear();
+        assertThat(service.templates()).extracting(ExamViews.Template::code).contains("test_foundations");
+        assertThat(service.assignTemplate(teacherId,"test_foundations",studentId).exam().title()).isEqualTo("Prepared diagnostic");
         Long id=assigned.exam().id(); em.flush(); em.clear();
         var started=service.start(studentId,id); em.flush(); em.clear();
         for(var q:started.detail().attempts().getFirst().questions()) service.answer(studentId,id,q.id(),new ExamRequests.Answer(started.token(),null,"4"));

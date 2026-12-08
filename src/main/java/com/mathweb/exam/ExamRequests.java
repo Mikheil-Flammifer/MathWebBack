@@ -12,5 +12,6 @@ public final class ExamRequests {
                          @NotNull @Size(min=6,max=200) List<@Valid Item> items) { }
     public record Answer(@NotBlank String token, Long selectedOptionId, @Size(max=200) String text) { }
     public record Session(@NotBlank String token) { }
+    public record AssignTemplate(@NotNull Long studentId) { }
     public record Finish(@NotNull Long attemptId, @Pattern(regexp="SUBMITTED|FULLSCREEN_EXIT|INTERRUPTED") @NotNull String reason) { }
 }

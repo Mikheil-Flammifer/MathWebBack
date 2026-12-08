@@ -17,14 +17,15 @@ import java.util.*;
 @Service @Transactional
 public class ExamService {
     private final ExamRepository exams;
+    private final ExamTemplateRepository templates;
     private final ExamAttemptRepository attempts;
     private final ProblemRepository problems;
     private final UserRepository users;
     private final TeacherStudentRepository connections;
     private final NotificationService notifications;
-    public ExamService(ExamRepository exams, ExamAttemptRepository attempts, ProblemRepository problems,
+    public ExamService(ExamRepository exams, ExamTemplateRepository templates, ExamAttemptRepository attempts, ProblemRepository problems,
                        UserRepository users, TeacherStudentRepository connections, NotificationService notifications) {
-        this.exams=exams; this.attempts=attempts; this.problems=problems; this.users=users;
+        this.exams=exams; this.templates=templates; this.attempts=attempts; this.problems=problems; this.users=users;
         this.connections=connections; this.notifications=notifications;
     }
     public ExamViews.Detail create(Long teacher, ExamRequests.Create request) {
@@ -59,6 +60,25 @@ public class ExamService {
         return detail(e,teacher);
     }
     private String normalize(String value) { return value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," "); }
+    @Transactional(readOnly=true)
+    public List<ExamViews.Template> templates() {
+        return templates.findAll(Sort.by("title")).stream().map(t->new ExamViews.Template(t.getCode(),t.getTitle(),t.getTrack(),
+                t.getDurationMinutes(),t.getQuestionCount(),t.getPool().size(),
+                t.getPool().stream().map(ExamQuestion::domain).distinct().sorted().toList())).toList();
+    }
+    public ExamViews.Detail assignTemplate(Long teacherId,String code,Long studentId) {
+        var template=templates.findById(code).orElseThrow(()->new ResourceNotFoundException("Exam template not found: " + code));
+        if(!connections.existsByTeacherIdAndStudentIdAndAcceptedTrue(teacherId,studentId))
+            throw new BadRequestException("Connect with this student through Homework first");
+        var student=users.findById(studentId).orElseThrow(()->new ResourceNotFoundException("User",studentId));
+        if(student.getRole()!=Role.STUDENT || !Boolean.TRUE.equals(student.getActive())) throw new BadRequestException("Student is not available");
+        ExamAssignment e=new ExamAssignment();
+        e.setTeacherId(teacherId); e.setStudentId(studentId); e.setTitle(template.getTitle()); e.setTrack(template.getTrack());
+        e.setDurationMinutes(template.getDurationMinutes()); e.setQuestionCount(template.getQuestionCount()); e.setPool(template.getPool());
+        exams.save(e);
+        notifications.notify(studentId,NotificationType.SYSTEM,"New diagnostic exam",e.getTitle(),"/exams/"+e.getId());
+        return detail(e,teacherId);
+    }
     @Transactional(readOnly=true)
     public PageResponse<ExamViews.Summary> list(Long user,int page) {
         if(page<0) throw new BadRequestException("Invalid page");

@@ -16,4 +16,6 @@ public final class ExamViews {
     public record Started(Detail detail, String token) { }
     public record History(Long examId, String title, String track, Instant finishedAt, String status,
                           ExamDiagnostics.Report report) { }
+    public record Template(String code, String title, String track, int durationMinutes,
+                           int questionCount, int poolSize, List<String> domains) { }
 }

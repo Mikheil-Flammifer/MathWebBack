@@ -1,38 +1,29 @@
--- Five teacher-assigned diagnostic exams for ONE connected student.
--- Requires application migrations through V36__diagnostic_exams.sql.
--- Change the two 0 values below to actual users.id values before running.
--- The teacher must have role TEACHER or ADMIN, the student role STUDENT, and
--- teacher_students must contain their accepted connection.
--- To find valid IDs before running, use:
--- SELECT ts.teacher_id, teacher.email AS teacher_email,
---        ts.student_id, student.email AS student_email
--- FROM teacher_students ts
--- JOIN users teacher ON teacher.id=ts.teacher_id
--- JOIN users student ON student.id=ts.student_id
--- WHERE ts.accepted;
--- Run again with another pair of IDs to assign the same five blueprints to
--- another student. The private problem bank is reused across students.
--- Run the entire file in one transaction. Safe to rerun: seed codes and
--- assignment titles prevent duplicates. Existing attempts are never changed.
+-- Five reusable diagnostic exam templates and 75 private problems.
+-- No teacher/student IDs are needed. Requires the exam schema from migration V36.
+-- Run this entire file in your SQL editor. Assign a template to a connected
+-- student from Exams -> Assign exam. Re-running this file is safe: it updates
+-- the five templates in place and never changes existing assignments/attempts.
 BEGIN;
-
-CREATE TEMP TABLE exam_seed_target (teacher_id BIGINT, student_id BIGINT) ON COMMIT DROP;
-INSERT INTO exam_seed_target VALUES (0, 0); -- EDIT: teacher ID, student ID
 
 DO $validate$
 BEGIN
   IF to_regclass('public.exam_assignments') IS NULL THEN
-    RAISE EXCEPTION 'Run application migrations through V36 before seeding exams';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM exam_seed_target t
-    JOIN users teacher ON teacher.id=t.teacher_id AND teacher.role IN ('TEACHER','ADMIN') AND teacher.active
-    JOIN users student ON student.id=t.student_id AND student.role='STUDENT' AND student.active
-    JOIN teacher_students link ON link.teacher_id=t.teacher_id AND link.student_id=t.student_id AND link.accepted
-  ) THEN
-    RAISE EXCEPTION 'Set valid teacher/student IDs with an accepted teacher_students connection';
+    RAISE EXCEPTION 'Deploy backend exam migration V36 before loading exam templates';
   END IF;
 END $validate$;
+
+-- The new backend migration uses the same definition. This lets you load the
+-- templates before the updated backend is deployed.
+CREATE TABLE IF NOT EXISTS exam_templates (
+ code VARCHAR(40) PRIMARY KEY,
+ title VARCHAR(200) NOT NULL,
+ track VARCHAR(20) NOT NULL CHECK (track IN ('SCHOOL','OLYMPIAD')),
+ duration_minutes INTEGER NOT NULL CHECK (duration_minutes BETWEEN 5 AND 240),
+ question_count INTEGER NOT NULL CHECK (question_count BETWEEN 6 AND 60),
+ pool JSONB NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+ updated_at TIMESTAMP
+);
 
 -- This small registry makes question insertion idempotent and preserves stable
 -- IDs for future follow-up exams. It is independent of Flyway migrations.
@@ -175,7 +166,7 @@ BEGIN
 END $insert_questions$;
 
 -- Pool JSON matches ExamQuestion and HomeworkQuestion records exactly.
--- The server will choose 12 balanced items from each 15-item private pool.
+-- The server chooses 12 balanced items from each 15-item private pool.
 WITH pools AS (
  SELECT item.exam_code,
         jsonb_agg(jsonb_build_object(
@@ -194,24 +185,18 @@ WITH pools AS (
  JOIN problems problem ON problem.id=ref.problem_id
  GROUP BY item.exam_code
 )
-INSERT INTO exam_assignments
- (teacher_id,student_id,title,track,duration_minutes,question_count,allowed_attempts,pool)
-SELECT target.teacher_id,target.student_id,blueprint.title,blueprint.track,
-       blueprint.minutes,blueprint.question_count,1,pools.pool
-FROM exam_seed_target target
-CROSS JOIN exam_seed_blueprints blueprint
+INSERT INTO exam_templates (code,title,track,duration_minutes,question_count,pool)
+SELECT blueprint.code,blueprint.title,blueprint.track,
+       blueprint.minutes,blueprint.question_count,pools.pool
+FROM exam_seed_blueprints blueprint
 JOIN pools ON pools.exam_code=blueprint.code
-WHERE NOT EXISTS (
- SELECT 1 FROM exam_assignments existing
- WHERE existing.teacher_id=target.teacher_id AND existing.student_id=target.student_id
-   AND existing.title=blueprint.title AND existing.track=blueprint.track
-);
+ON CONFLICT (code) DO UPDATE SET title=EXCLUDED.title,track=EXCLUDED.track,
+ duration_minutes=EXCLUDED.duration_minutes,question_count=EXCLUDED.question_count,
+ pool=EXCLUDED.pool,updated_at=NOW();
 
 -- Expected: five rows with pool_size 15 and twelve questions per attempt.
-SELECT e.id,e.title,e.track,e.duration_minutes,e.question_count,
+SELECT e.code,e.title,e.track,e.duration_minutes,e.question_count,
        jsonb_array_length(e.pool) AS pool_size
-FROM exam_assignments e CROSS JOIN exam_seed_target t
-WHERE e.teacher_id=t.teacher_id AND e.student_id=t.student_id
-  AND e.title IN (SELECT title FROM exam_seed_blueprints)
-ORDER BY e.id;
+FROM exam_templates e WHERE e.code IN (SELECT code FROM exam_seed_blueprints)
+ORDER BY e.code;
 COMMIT;

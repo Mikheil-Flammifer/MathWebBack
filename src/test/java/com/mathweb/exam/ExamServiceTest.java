@@ -13,7 +13,7 @@ class ExamServiceTest {
     ExamRepository exams=mock(ExamRepository.class);
     ExamAttemptRepository attempts=mock(ExamAttemptRepository.class);
     UserRepository users=mock(UserRepository.class);
-    ExamService service=new ExamService(exams,attempts,mock(ProblemRepository.class),users,mock(TeacherStudentRepository.class),mock(NotificationService.class));
+    ExamService service=new ExamService(exams,mock(ExamTemplateRepository.class),attempts,mock(ProblemRepository.class),users,mock(TeacherStudentRepository.class),mock(NotificationService.class));
     ExamAssignment exam;
     ExamAttempt attempt;
     @BeforeEach void setup() {
