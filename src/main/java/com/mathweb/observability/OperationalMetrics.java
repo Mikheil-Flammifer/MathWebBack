@@ -51,12 +51,14 @@ public class OperationalMetrics {
             JdbcTemplate jdbc,
             EmailOutboxRepository emailOutboxRepository,
             PaddleWebhookEventRepository webhookEventRepository,
-            @Value("${file.upload.base-path:./uploads}") String localMediaPath
+            @Value("${file.upload.base-path:./uploads}") String localMediaPath,
+            @Value("${spring.servlet.multipart.location}") String scratchPath,
+            @Value("${file.upload.s3.enabled:false}") boolean objectStorage
     ) {
         this.jdbc = jdbc;
         this.emailOutboxRepository = emailOutboxRepository;
         this.webhookEventRepository = webhookEventRepository;
-        this.localMediaPath = Paths.get(localMediaPath)
+        this.localMediaPath = Paths.get(objectStorage ? scratchPath : localMediaPath)
                 .toAbsolutePath()
                 .normalize();
 
@@ -74,7 +76,7 @@ public class OperationalMetrics {
                         AtomicLong::get
                 )
                 .baseUnit("bytes")
-                .description("Free bytes on the filesystem holding local uploads")
+                .description("Free bytes on the filesystem used for local uploads or upload scratch space")
                 .register(registry);
 
         Gauge.builder(
@@ -83,7 +85,7 @@ public class OperationalMetrics {
                         AtomicLong::get
                 )
                 .baseUnit("bytes")
-                .description("Total bytes on the filesystem holding local uploads")
+                .description("Total bytes on the filesystem used for local uploads or upload scratch space")
                 .register(registry);
 
         for (EmailDeliveryStatus status : EmailDeliveryStatus.values()) {

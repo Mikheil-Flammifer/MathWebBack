@@ -26,6 +26,13 @@ spring:
   cache:
     type: simple
 
+  data:
+    redis:
+      repositories:
+        enabled: false
+      connect-timeout: 2s
+      timeout: 2s
+
   lifecycle:
     timeout-per-shutdown-phase: ${GRACEFUL_SHUTDOWN_TIMEOUT:30s}
 
@@ -47,8 +54,10 @@ management:
       show-details: never
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,db,securityState
   health:
+    redis:
+      enabled: false
     livenessstate:
       enabled: true
     readinessstate:
@@ -58,11 +67,23 @@ jwt:
   access-token-expiration: 900000
   refresh-token-expiration: 604800000
 
+file:
+  upload:
+    s3:
+      enabled: ${MEDIA_S3_ENABLED:false}
+      bucket: ${MEDIA_S3_BUCKET:}
+      region: ${MEDIA_S3_REGION:}
+      endpoint: ${MEDIA_S3_ENDPOINT:}
+
 otp:
   expiration-minutes: 10
   length: 6
 
 app:
+  security-state:
+    redis-enabled: ${SECURITY_STATE_REDIS_ENABLED:false}
+    redis-prefix: ${SECURITY_STATE_REDIS_PREFIX:mathweb:}
+
   name: Maθable
 
   mail:

@@ -5,6 +5,7 @@ import com.mathweb.service.FileStorageService;
 import com.mathweb.util.FileUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -18,11 +19,23 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
+import java.util.Optional;
 
 @Service
 public class FileStorageServiceImpl implements FileStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(FileStorageServiceImpl.class);
+
+    private final Optional<ObjectMediaStorage> objectStorage;
+
+    public FileStorageServiceImpl() {
+        this(Optional.empty());
+    }
+
+    @Autowired
+    FileStorageServiceImpl(Optional<ObjectMediaStorage> objectStorage) {
+        this.objectStorage = objectStorage;
+    }
 
     @Value("${file.upload.videos-path}")
     private String videosPath;
@@ -49,6 +62,10 @@ public class FileStorageServiceImpl implements FileStorageService {
     @Override
     public void deleteFile(String filePath) {
         if (filePath == null || filePath.isBlank()) return;
+        if (objectStorage.isPresent()) {
+            if (!filePath.contains("://")) objectStorage.get().delete(filePath);
+            return;
+        }
         try {
             Path base = Paths.get(basePath).toAbsolutePath().normalize();
             Path target = Paths.get(filePath).toAbsolutePath().normalize();
@@ -79,6 +96,7 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     @Override
     public Resource loadAsResource(String filePath) {
+        if (objectStorage.isPresent()) return objectStorage.get().read(filePath);
         if (filePath == null || filePath.isBlank()) {
             throw new FileStorageException("File not found");
         }
@@ -107,23 +125,26 @@ public class FileStorageServiceImpl implements FileStorageService {
             FileUtil.validateImage(file);
         }
 
+        // Extension comes from the validated content type, never from the client's file name.
+        String ext = "videos".equals(type)
+                ? FileUtil.videoExtension(file.getContentType())
+                : FileUtil.imageExtension(file.getContentType());
+        String uniqueFilename = UUID.randomUUID() + "." + ext;
+        String storedPath = storagePath + "/" + uniqueFilename;
+        if (objectStorage.isPresent()) {
+            objectStorage.get().store(type + "/" + uniqueFilename, file);
+            return storedPath;
+        }
+
         Path targetPath = null;
         try {
             Path uploadDir = Paths.get(storagePath);
             Files.createDirectories(uploadDir);
-
-            // Extension comes from the validated content type, never from the client's file name.
-            String ext = "videos".equals(type)
-                    ? FileUtil.videoExtension(file.getContentType())
-                    : FileUtil.imageExtension(file.getContentType());
-            String uniqueFilename = UUID.randomUUID() + "." + ext;
-
             targetPath = uploadDir.resolve(uniqueFilename);
             try (InputStream in = file.getInputStream()) {
                 Files.copy(in, targetPath);   // fails if the name already exists
             }
 
-            String storedPath = storagePath + "/" + uniqueFilename;
             log.info("Stored {} file: {} ({})",
                     type, storedPath,
                     FileUtil.formatFileSize(file.getSize()));

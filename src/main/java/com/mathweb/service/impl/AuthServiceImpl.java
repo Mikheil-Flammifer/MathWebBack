@@ -429,11 +429,8 @@ public class AuthServiceImpl implements AuthService {
             }
 
             log.info("Access token logged out");
-        } catch (Exception exception) {
-            log.warn(
-                    "Logout called with invalid token: {}",
-                    exception.getMessage()
-            );
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException exception) {
+            log.warn("Logout called with invalid token");
         }
     }
 

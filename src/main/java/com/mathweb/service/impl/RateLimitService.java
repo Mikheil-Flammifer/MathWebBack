@@ -1,23 +1,44 @@
 package com.mathweb.service.impl;
 
 import com.mathweb.exception.TooManyRequestsException;
+import com.mathweb.service.impl.RedisSecurityStore.RateWindow;
 import com.mathweb.util.TokenHashUtil;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.Optional;
 
 @Service
 public class RateLimitService {
     private static final int WINDOW_SECONDS = 15 * 60;
 
     private final JdbcTemplate jdbc;
+    private final Optional<RedisSecurityStore> redis;
+    private final TransactionOperations loginTransaction;
 
     public RateLimitService(JdbcTemplate jdbc) {
+        this(jdbc, Optional.empty(), TransactionOperations.withoutTransaction());
+    }
+
+    @Autowired
+    RateLimitService(JdbcTemplate jdbc, Optional<RedisSecurityStore> redis,
+                     PlatformTransactionManager transactionManager) {
+        this(jdbc, redis, loginTransaction(transactionManager));
+    }
+
+    private RateLimitService(JdbcTemplate jdbc, Optional<RedisSecurityStore> redis,
+                             TransactionOperations loginTransaction) {
         this.jdbc = jdbc;
+        this.redis = redis;
+        this.loginTransaction = loginTransaction;
     }
 
     public void checkOtpRate(String email) {
@@ -25,10 +46,22 @@ public class RateLimitService {
                 "Too many OTP requests. Please wait 15 minutes.");
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = TooManyRequestsException.class)
     public void checkLoginRate(String email) {
-        checkBoth("login", normalize(email), 5,
+        Runnable check = () -> checkBoth("login", normalize(email), 5,
                 "Too many login attempts. Please wait 15 minutes.");
+        if (redis.isPresent()) {
+            check.run();
+            return;
+        }
+        TooManyRequestsException rejection = loginTransaction.execute(status -> {
+            try {
+                check.run();
+                return null;
+            } catch (TooManyRequestsException exception) {
+                return exception; // Commit the increment even when the limit is exceeded.
+            }
+        });
+        if (rejection != null) throw rejection;
     }
 
     public void checkIpRate(String action, String clientIp, int maxAttempts, String message) {
@@ -48,6 +81,7 @@ public class RateLimitService {
     }
 
     public void cleanupExpiredEntries() {
+        if (redis.isPresent()) return;
         jdbc.update("""
                 delete from rate_limit_entries
                 where expires_at <= current_timestamp
@@ -82,7 +116,20 @@ public class RateLimitService {
 
     private void check(String scope, String subject, int max,
                        String message) {
-        RateWindow window = jdbc.queryForObject("""
+        String subjectHash = TokenHashUtil.sha256(subject);
+        RateWindow window = redis.isPresent()
+                ? redis.get().consume(scope, subjectHash, WINDOW_SECONDS)
+                : consumeDatabase(scope, subjectHash);
+        if (window == null || window.attemptCount() > max) {
+            throw new TooManyRequestsException(
+                    message,
+                    window == null ? WINDOW_SECONDS : window.retryAfterSeconds()
+            );
+        }
+    }
+
+    private RateWindow consumeDatabase(String scope, String subjectHash) {
+        return jdbc.queryForObject("""
                 insert into rate_limit_entries
                     (scope, subject_hash, window_start, expires_at, attempt_count)
                 values (?, ?, current_timestamp,
@@ -107,26 +154,25 @@ public class RateLimitService {
                 """,
                 (rs, rowNum) -> new RateWindow(rs.getInt(1), rs.getLong(2)),
                 scope,
-                TokenHashUtil.sha256(subject),
+                subjectHash,
                 WINDOW_SECONDS,
                 WINDOW_SECONDS
         );
 
-        if (window == null || window.attemptCount() > max) {
-            throw new TooManyRequestsException(
-                    message,
-                    window == null ? WINDOW_SECONDS : window.retryAfterSeconds()
-            );
-        }
     }
 
     private void delete(String scope, String subject) {
+        String subjectHash = TokenHashUtil.sha256(subject);
+        if (redis.isPresent()) {
+            redis.get().reset(scope, subjectHash);
+            return;
+        }
         jdbc.update("""
                         delete from rate_limit_entries
                         where scope = ? and subject_hash = ?
                         """,
                 scope,
-                TokenHashUtil.sha256(subject)
+                subjectHash
         );
     }
 
@@ -147,5 +193,9 @@ public class RateLimitService {
         return "no-request";
     }
 
-    private record RateWindow(int attemptCount, long retryAfterSeconds) { }
+    private static TransactionTemplate loginTransaction(PlatformTransactionManager manager) {
+        TransactionTemplate template = new TransactionTemplate(manager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return template;
+    }
 }

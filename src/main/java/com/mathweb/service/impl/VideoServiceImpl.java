@@ -24,6 +24,7 @@ import com.mathweb.service.FileStorageService;
 import com.mathweb.service.VideoService;
 import com.mathweb.service.VideoStream;
 import com.mathweb.util.FileUtil;
+import com.mathweb.util.TransactionCallbacks;
 import com.mathweb.util.CategoryAssignments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,6 +98,7 @@ public class VideoServiceImpl implements VideoService {
         var selection = resolveVideoCategories(request.getCategoryId(), request.getSubcategoryIds());
 
         String filePath = fileStorageService.storeVideo(file);
+        TransactionCallbacks.onRollback(() -> deleteQuietly(filePath));
         try {
             Video video = Video.builder()
                     .title(request.getTitle())
@@ -113,7 +115,7 @@ public class VideoServiceImpl implements VideoService {
             video.setQuest(quest);
             video.setCategory(selection.primary());
             video.getCategories().addAll(selection.categories());
-            video.setDurationSeconds(videoMetadataService.extractDuration(filePath));
+            video.setDurationSeconds(videoMetadataService.extractDuration(filePath, file));
             setChapters(video, request.getChapters());
 
             videoRepository.saveAndFlush(video);
@@ -121,7 +123,9 @@ public class VideoServiceImpl implements VideoService {
             log.info("Video uploaded: {} by user {}", video.getTitle(), uploaderId);
             return mapToVideoResponse(video);
         } catch (RuntimeException e) {
-            deleteQuietly(filePath);   // DB work is rolled back, so remove the file too
+            if (!org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+                deleteQuietly(filePath);
+            }
             throw e;
         }
     }
@@ -281,11 +285,10 @@ public class VideoServiceImpl implements VideoService {
         // Store the new file first; remove the old one only after the new one is saved.
         String oldPath = video.getThumbnailPath();
         String newPath = fileStorageService.storeImage(thumbnail);
+        TransactionCallbacks.onRollback(() -> deleteQuietly(newPath));
         video.setThumbnailPath(newPath);
         videoRepository.save(video);
-        if (oldPath != null) {
-            deleteQuietly(oldPath);
-        }
+        TransactionCallbacks.afterCommit(() -> deleteQuietly(oldPath));
 
         log.info("Thumbnail uploaded for video {}", videoId);
         return mapToVideoResponse(video);
@@ -308,8 +311,10 @@ public class VideoServiceImpl implements VideoService {
         videoRepository.delete(video);
         videoRepository.flush();
 
-        deleteQuietly(filePath);
-        deleteQuietly(thumbnailPath);
+        TransactionCallbacks.afterCommit(() -> {
+            deleteQuietly(filePath);
+            deleteQuietly(thumbnailPath);
+        });
         log.info("Video deleted: {} by user {}", id, userId);
     }
 

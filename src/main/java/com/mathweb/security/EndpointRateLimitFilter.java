@@ -1,6 +1,7 @@
 package com.mathweb.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mathweb.exception.SecurityStateUnavailableException;
 import com.mathweb.exception.TooManyRequestsException;
 import com.mathweb.service.impl.RateLimitService;
 import jakarta.servlet.FilterChain;
@@ -104,12 +105,15 @@ public class EndpointRateLimitFilter extends OncePerRequestFilter {
                     "Retry-After",
                     Long.toString(e.getRetryAfterSeconds())
             );
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-
-            objectMapper.writeValue(response.getOutputStream(), Map.of(
-                    "success", false,
-                    "message", e.getMessage()
-            ));
+            writeError(response, e.getMessage());
+        } catch (SecurityStateUnavailableException e) {
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            writeError(response, e.getMessage());
         }
+    }
+
+    private void writeError(HttpServletResponse response, String message) throws IOException {
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getOutputStream(), Map.of("success", false, "message", message));
     }
 }

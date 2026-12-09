@@ -18,6 +18,7 @@ import com.mathweb.repository.RefreshTokenRepository;
 import com.mathweb.service.FileStorageService;
 import com.mathweb.service.UserService;
 import com.mathweb.util.FileUtil;
+import com.mathweb.util.TransactionCallbacks;
 import com.mathweb.util.SanitizationUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -143,14 +144,12 @@ public class UserServiceImpl implements UserService {
 
         FileUtil.validateImage(avatar);
 
-        // Delete old avatar
-        if (user.getAvatarUrl() != null) {
-            fileStorageService.deleteFile(user.getAvatarUrl());
-        }
-
+        String oldPath = user.getAvatarUrl();
         String avatarPath = fileStorageService.storeImage(avatar);
+        TransactionCallbacks.onRollback(() -> fileStorageService.deleteFile(avatarPath));
         user.setAvatarUrl(avatarPath);
         userRepository.save(user);
+        if (oldPath != null) TransactionCallbacks.afterCommit(() -> fileStorageService.deleteFile(oldPath));
 
         log.info("Avatar updated for user {}", userId);
         return mapToUserResponse(user);
