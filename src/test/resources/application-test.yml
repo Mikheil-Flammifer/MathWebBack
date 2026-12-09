@@ -16,9 +16,6 @@ spring:
     host: localhost
     port: 25
 
-  cache:
-    type: simple
-
 jwt:
   # Test-only value (not a real secret). Plain letters/digits, 64 chars, so it is long
   # enough for HS256 whether it is read as raw text or as Base64.

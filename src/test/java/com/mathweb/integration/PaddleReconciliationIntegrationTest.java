@@ -16,7 +16,7 @@ import com.mathweb.service.impl.PaddleWebhookProcessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.sql.Timestamp;
@@ -43,7 +43,7 @@ class PaddleReconciliationIntegrationTest extends AbstractPostgresIntegrationTes
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper objectMapper;
 
-    @MockBean PaddleApiClient paddleApiClient;
+    @MockitoBean PaddleApiClient paddleApiClient;
 
     private Plan pass30;
 

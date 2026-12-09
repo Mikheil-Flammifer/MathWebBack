@@ -28,12 +28,13 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
     private final byte[] secret;
 
     public WorkerOriginFilter(@Value("${app.worker-origin.secret:}") String secret,
-                              @Value("${server.forward-headers-strategy:none}") String forwardedStrategy) {
+                              @Value("${server.request.header.forwarded.strategy:${server.forward-headers-strategy:none}}")
+                              String forwardedStrategy) {
         if (!secret.matches("[0-9a-f]{64}")) {
             throw new IllegalStateException("Worker origin secret must be 64 lowercase hexadecimal characters");
         }
         if (!"none".equalsIgnoreCase(forwardedStrategy)) {
-            throw new IllegalStateException("Worker origin mode requires server.forward-headers-strategy=none");
+            throw new IllegalStateException("Worker origin mode requires server.request.header.forwarded.strategy=none");
         }
         this.secret = secret.getBytes(StandardCharsets.US_ASCII);
     }
@@ -53,7 +54,8 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
         String ip = request.getHeader(IP_HEADER);
         if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))
                 || !isIpLiteral(ip)) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            // Return directly so a secured error dispatch cannot replace the origin rejection.
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
         chain.doFilter(new HttpServletRequestWrapper(request) {

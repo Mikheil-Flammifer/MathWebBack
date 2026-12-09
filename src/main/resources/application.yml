@@ -8,6 +8,11 @@ spring:
   profiles:
     default: local
 
+  http:
+    converters:
+      # Keep the existing API and Paddle client JSON behavior during the Boot upgrade.
+      preferred-json-mapper: jackson2
+
   jpa:
     open-in-view: false
     properties:
@@ -22,9 +27,6 @@ spring:
       max-file-size: ${UPLOAD_MAX_FILE_SIZE:500MB}
       max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:520MB}
       location: ${FILE_UPLOAD_TMP_PATH:./upload-tmp}
-
-  cache:
-    type: simple
 
   data:
     redis:
