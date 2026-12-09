@@ -54,7 +54,8 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
         String ip = request.getHeader(IP_HEADER);
         if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))
                 || !isIpLiteral(ip)) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            // Return directly so a secured error dispatch cannot replace the origin rejection.
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
         chain.doFilter(new HttpServletRequestWrapper(request) {

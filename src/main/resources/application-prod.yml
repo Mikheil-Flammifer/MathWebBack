@@ -68,10 +68,6 @@ app:
 server:
   tomcat:
     max-swallow-size: ${UPLOAD_MAX_REQUEST_SIZE:520MB}
-  request:
-    header:
-      forwarded:
-        strategy: ${server.forward-headers-strategy:framework}
 
 logging:
   level:
