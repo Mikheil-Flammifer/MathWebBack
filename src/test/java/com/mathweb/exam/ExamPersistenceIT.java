@@ -7,11 +7,12 @@ import com.mathweb.service.NotificationService;
 import com.mathweb.config.JpaAuditingConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import jakarta.persistence.EntityManager;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -20,11 +21,11 @@ import static org.assertj.core.api.Assertions.*;
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test") @Import({ExamService.class,JpaAuditingConfig.class})
 class ExamPersistenceIT {
-    private static org.testcontainers.containers.PostgreSQLContainer<?> database;
+    private static PostgreSQLContainer database;
     @org.springframework.test.context.DynamicPropertySource
     static void database(org.springframework.test.context.DynamicPropertyRegistry registry) {
         if(System.getProperty("spring.datasource.url") == null) {
-            database=new org.testcontainers.containers.PostgreSQLContainer<>("postgres:17-alpine");
+            database=new PostgreSQLContainer("postgres:17-alpine");
             database.start();
             registry.add("spring.datasource.url",database::getJdbcUrl);
             registry.add("spring.datasource.username",database::getUsername);
@@ -39,7 +40,7 @@ class ExamPersistenceIT {
     @Autowired ExamAttemptRepository attempts;
     @Autowired ExamTemplateRepository templates;
     @Autowired EntityManager em;
-    @MockBean NotificationService notifications;
+    @MockitoBean NotificationService notifications;
     @Test void migrationSnapshotAnswerReportAndRetakeRoundTrip() {
         User teacher=users.save(User.builder().email("exam-teacher@test.invalid").passwordHash("test").firstName("Teacher").lastName("Test").role(Role.TEACHER).build());
         User student=users.save(User.builder().email("exam-student@test.invalid").passwordHash("test").firstName("Student").lastName("Test").role(Role.STUDENT).build());

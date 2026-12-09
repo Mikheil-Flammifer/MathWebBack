@@ -9,8 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,10 +45,10 @@ class PaddleWebhookInboxIntegrationTest extends AbstractPostgresIntegrationTest 
     @Autowired ObjectMapper objectMapper;
 
     // Signature maths is covered by PaddleSignatureVerifierTest; here we test persistence.
-    @MockBean PaddleSignatureVerifier signatureVerifier;
+    @MockitoBean PaddleSignatureVerifier signatureVerifier;
 
     // Real behaviour by default, failure injected only where a test asks for it.
-    @SpyBean PaddleWebhookInboxService inboxService;
+    @MockitoSpyBean PaddleWebhookInboxService inboxService;
 
     @BeforeEach
     void signatureIsValidByDefault() {

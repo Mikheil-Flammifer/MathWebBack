@@ -36,9 +36,6 @@ spring:
           timeout: ${MAIL_READ_TIMEOUT_MS:10000}
           writetimeout: ${MAIL_WRITE_TIMEOUT_MS:10000}
 
-  cache:
-    type: simple
-
 jwt:
   secret: ${JWT_SECRET}
 
@@ -71,7 +68,10 @@ app:
 server:
   tomcat:
     max-swallow-size: ${UPLOAD_MAX_REQUEST_SIZE:520MB}
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: ${server.forward-headers-strategy:framework}
 
 logging:
   level:

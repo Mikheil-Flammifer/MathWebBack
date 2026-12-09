@@ -128,7 +128,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void noResourceFound_is404() {
         ResponseEntity<ApiResponse<Void>> response = handler.handleNoResourceFound(
-                new NoResourceFoundException(HttpMethod.GET, "/nothing"));
+                new NoResourceFoundException(HttpMethod.GET, "/nothing", "nothing"));
 
         assertResponse(response, HttpStatus.NOT_FOUND, "Resource not found");
     }

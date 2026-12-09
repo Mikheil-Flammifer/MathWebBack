@@ -15,7 +15,8 @@ The Cloudflare Worker / Render deployment is a different proxy path. The
 optional Worker origin filter authenticates a shared secret before using the
 Worker's dedicated client-IP header. Set `APP_WORKER_ORIGIN_ENABLED=true`,
 `APP_WORKER_ORIGIN_SECRET` to the Worker secret, and
-`SERVER_FORWARD_HEADERS_STRATEGY=none`. The secret must be 64 lowercase hex
+`SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=none` (the existing
+`SERVER_FORWARD_HEADERS_STRATEGY=none` also works). The secret must be 64 lowercase hex
 characters. Deploy and configure the Worker first. Until the backend mode is
 enabled, direct Render access is not restricted by this filter. See the
 frontend's `CLOUDFLARE_DEPLOYMENT.md` for rollout and exceptions.
