@@ -82,7 +82,17 @@ public class ExamService {
     @Transactional(readOnly=true)
     public PageResponse<ExamViews.Summary> list(Long user,int page) {
         if(page<0) throw new BadRequestException("Invalid page");
-        return PageUtil.toPageResponse(exams.findByTeacherIdOrStudentId(user,user,PageRequest.of(page,20,Sort.by("id").descending())),this::summary);
+        var assignments = exams.findVisibleAssessments(user, PageRequest.of(page, 20));
+        var latest = new HashMap<Long, ExamAttemptRepository.LatestStatus>();
+        if (assignments.hasContent()) {
+            attempts.findLatestStatuses(assignments.map(ExamAssignment::getId).getContent())
+                    .forEach(attempt -> latest.put(attempt.getAssignmentId(), attempt));
+        }
+        return PageUtil.toPageResponse(assignments, assignment -> {
+            var attempt = latest.get(assignment.getId());
+            return summary(assignment, attempt == null ? "READY"
+                    : assessmentStatus(assignment, attempt.getAttemptNumber(), attempt.getStatus()));
+        });
     }
     public ExamViews.Detail get(Long user,Long id) { return detail(access(user,id),user); }
     public void expireAssignment(Long id) {
@@ -185,12 +195,23 @@ public class ExamService {
     private ExamAttempt latest(ExamAssignment e) {
         return attempts.findByAssignmentIdOrderByAttemptNumberDesc(e.getId()).stream().findFirst().orElseThrow(()->new BadRequestException("Start the exam first"));
     }
-    private ExamViews.Summary summary(ExamAssignment e) {
-        return new ExamViews.Summary(e.getId(),e.getTitle(),e.getTrack(),e.getStudentId(),users.findById(e.getStudentId()).orElseThrow().getFullName(),e.getDurationMinutes(),e.getQuestionCount(),e.getAllowedAttempts());
+    private String assessmentStatus(ExamAssignment exam, int attemptNumber, String attemptStatus) {
+        if (attemptStatus.equals("ACTIVE")) return "IN_PROGRESS";
+        if (attemptNumber < exam.getAllowedAttempts()) return "RETAKE_AVAILABLE";
+        return switch (attemptStatus) {
+            case "SUBMITTED", "TIMED_OUT" -> "COMPLETED";
+            default -> "INTERRUPTED";
+        };
+    }
+
+    private ExamViews.Summary summary(ExamAssignment e, String status) {
+        return new ExamViews.Summary(e.getId(),e.getTitle(),e.getTrack(),e.getStudentId(),users.findById(e.getStudentId()).orElseThrow().getFullName(),e.getDurationMinutes(),e.getQuestionCount(),e.getAllowedAttempts(),status);
     }
     private ExamViews.Detail detail(ExamAssignment e,Long user) {
         var all=attempts.findByAssignmentIdOrderByAttemptNumberDesc(e.getId()); all.forEach(this::expire);
-        return new ExamViews.Detail(summary(e),e.getTeacherId().equals(user),all.stream().map(a->new ExamViews.Attempt(a.getId(),a.getAttemptNumber(),a.getStatus(),a.getStartedAt(),a.getDeadline(),a.getFinishedAt(),
+        var latest = all.isEmpty() ? null : all.getFirst();
+        var status = latest == null ? "READY" : assessmentStatus(e, latest.getAttemptNumber(), latest.getStatus());
+        return new ExamViews.Detail(summary(e,status),e.getTeacherId().equals(user),all.stream().map(a->new ExamViews.Attempt(a.getId(),a.getAttemptNumber(),a.getStatus(),a.getStartedAt(),a.getDeadline(),a.getFinishedAt(),
                 a.getStatus().equals("ACTIVE") && e.getStudentId().equals(user) ? a.getQuestions().stream().map(q->new ExamViews.Question(q.problem().problemId(),q.problem().questionText(),q.problem().questionImagePath(),q.problem().type().name(),q.domain(),q.skill(),q.difficulty(),q.problem().options().stream().map(o->new ExamViews.Option(o.id(),o.text(),o.imagePath())).toList())).toList() : List.of(),a.getAnswers(),a.getReport())).toList(),Instant.now());
     }
 }

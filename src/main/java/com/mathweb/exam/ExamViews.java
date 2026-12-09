@@ -11,7 +11,7 @@ public final class ExamViews {
                           Instant finishedAt, List<Question> questions, List<HomeworkAnswer> answers,
                           ExamDiagnostics.Report report) { }
     public record Summary(Long id, String title, String track, Long studentId, String studentName,
-                          int durationMinutes, int questionCount, int allowedAttempts) { }
+                          int durationMinutes, int questionCount, int allowedAttempts, String status) { }
     public record Detail(Summary exam, boolean teacher, List<Attempt> attempts, Instant serverNow) { }
     public record Started(Detail detail, String token) { }
     public record History(Long examId, String title, String track, Instant finishedAt, String status,

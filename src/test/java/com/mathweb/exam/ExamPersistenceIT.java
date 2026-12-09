@@ -60,14 +60,22 @@ class ExamPersistenceIT {
         assertThat(service.templates()).extracting(ExamViews.Template::code).contains("test_foundations");
         assertThat(service.assignTemplate(teacherId,"test_foundations",studentId).exam().title()).isEqualTo("Prepared diagnostic");
         Long id=assigned.exam().id(); em.flush(); em.clear();
+        assertThat(service.list(studentId, 0).getContent()).filteredOn(exam -> exam.id().equals(id))
+                .extracting(ExamViews.Summary::status).containsExactly("READY");
         var started=service.start(studentId,id); em.flush(); em.clear();
+        assertThat(service.list(teacherId, 0).getContent()).filteredOn(exam -> exam.id().equals(id))
+                .extracting(ExamViews.Summary::status).containsExactly("IN_PROGRESS");
         for(var q:started.detail().attempts().getFirst().questions()) service.answer(studentId,id,q.id(),new ExamRequests.Answer(started.token(),null,"4"));
         service.finish(studentId,id,started.detail().attempts().getFirst().id(),"SUBMITTED"); em.flush(); em.clear();
         var result=service.get(teacherId,id).attempts().getFirst();
         assertThat(result.report().percent()).isEqualTo(100);
         assertThat(result.report().domains()).hasSize(2);
         assertThat(service.history(studentId,id)).hasSize(1);
+        assertThat(service.list(studentId, 0).getContent()).filteredOn(exam -> exam.id().equals(id))
+                .extracting(ExamViews.Summary::status).containsExactly("COMPLETED");
         service.retake(teacherId,id); em.flush(); em.clear();
+        assertThat(service.list(studentId, 0).getContent()).filteredOn(exam -> exam.id().equals(id))
+                .extracting(ExamViews.Summary::status).containsExactly("RETAKE_AVAILABLE");
         service.start(studentId,id); em.flush(); em.clear();
         assertThat(attempts.findByAssignmentIdOrderByAttemptNumberDesc(id)).hasSize(2);
     }
