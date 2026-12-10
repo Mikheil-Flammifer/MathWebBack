@@ -9,11 +9,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,10 +28,12 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
     private static final String SECRET_HEADER = "X-Mathable-Origin-Secret";
     private static final String IP_HEADER = "X-Mathable-Client-IP";
     private final byte[] secret;
+    private final URI frontendUrl;
 
     public WorkerOriginFilter(@Value("${app.worker-origin.secret:}") String secret,
                               @Value("${server.request.header.forwarded.strategy:${server.forward-headers-strategy:none}}")
-                              String forwardedStrategy) {
+                              String forwardedStrategy,
+                              @Value("${app.frontend-url:}") String frontendUrl) {
         if (!secret.matches("[0-9a-f]{64}")) {
             throw new IllegalStateException("Worker origin secret must be 64 lowercase hexadecimal characters");
         }
@@ -37,6 +41,7 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
             throw new IllegalStateException("Worker origin mode requires server.request.header.forwarded.strategy=none");
         }
         this.secret = secret.getBytes(StandardCharsets.US_ASCII);
+        this.frontendUrl = parseFrontendUrl(frontendUrl);
     }
 
     @Override
@@ -50,6 +55,15 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (frontendUrl != null && "/".equals(request.getRequestURI())
+                && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
+                && !frontendUrl.getHost().equalsIgnoreCase(request.getServerName())) {
+            response.setStatus(HttpServletResponse.SC_FOUND);
+            response.setHeader(HttpHeaders.LOCATION, frontendUrl.toASCIIString());
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            return;
+        }
+
         String supplied = request.getHeader(SECRET_HEADER);
         String ip = request.getHeader(IP_HEADER);
         if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))
@@ -62,6 +76,20 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
             @Override public String getRemoteAddr() { return ip; }
             @Override public String getRemoteHost() { return ip; }
         }, response);
+    }
+
+    private static URI parseFrontendUrl(String configured) {
+        String primary = configured.split(",", 2)[0].trim();
+        try {
+            URI url = URI.create(primary);
+            if (url.getHost() != null && url.getUserInfo() == null
+                    && ("https".equalsIgnoreCase(url.getScheme()) || "http".equalsIgnoreCase(url.getScheme()))) {
+                return url;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // The origin access rules still apply when the redirect target is invalid.
+        }
+        return null;
     }
 
     private static boolean isIpLiteral(String value) {

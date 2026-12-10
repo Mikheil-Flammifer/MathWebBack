@@ -24,7 +24,43 @@ import static org.mockito.Mockito.*;
 
 class WorkerOriginFilterTest {
     private static final String SECRET = "a".repeat(64);
-    private final WorkerOriginFilter filter = new WorkerOriginFilter(SECRET, "none");
+    private static final String FRONTEND = "https://mathable.example.test";
+    private final WorkerOriginFilter filter = new WorkerOriginFilter(SECRET, "none", FRONTEND);
+
+    @Test
+    void redirectsRootPageRequestsToTheConfiguredFrontend() throws Exception {
+        for (String method : List.of("GET", "HEAD")) {
+            var request = request(method, "/");
+            request.setQueryString("redirect=https://other.example.test");
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> { throw new AssertionError("must redirect"); });
+            assertThat(response.getStatus()).isEqualTo(302);
+            assertThat(response.getHeader("Location")).isEqualTo(FRONTEND);
+            assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        }
+    }
+
+    @Test
+    void continuesToRejectDirectApiCallsAndRootWrites() throws Exception {
+        for (var request : List.of(request("GET", "/api/plans"), request("POST", "/"), request("GET", "/index.html"))) {
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
+            assertThat(response.getStatus()).isEqualTo(403);
+            assertThat(response.getHeader("Location")).isNull();
+        }
+    }
+
+    @Test
+    void rejectsDirectRootRequestsWithoutAUsableRedirectTarget() throws Exception {
+        var request = request("GET", "/");
+        request.setServerName("mathable.example.test");
+        for (String frontend : List.of("", "javascript:alert(1)", FRONTEND)) {
+            var response = new MockHttpServletResponse();
+            new WorkerOriginFilter(SECRET, "none", frontend)
+                    .doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
+            assertThat(response.getStatus()).isEqualTo(403);
+        }
+    }
 
     @Test
     void rejectsDirectRequestsEvenIfTheyForgeClientIp() throws Exception {
@@ -59,8 +95,8 @@ class WorkerOriginFilterTest {
         var response = new MockHttpServletResponse();
         filter.doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
         assertThat(response.getStatus()).isEqualTo(403);
-        assertThatThrownBy(() -> new WorkerOriginFilter(SECRET, "framework")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new WorkerOriginFilter("", "none")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new WorkerOriginFilter(SECRET, "framework", FRONTEND)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new WorkerOriginFilter("", "none", FRONTEND)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
