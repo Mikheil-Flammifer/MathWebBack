@@ -1,10 +1,11 @@
 # Serving the frontend on Synteq
 
 The backend Docker image builds the pinned MathWebFront revision and packages its
-static output. Set the app's Runtime variable `HOSTED_FRONTEND_HOST` to
-`mathable.synteq.app` to serve the frontend and API on that host. Leave it empty
-to use Cloudflare's frontend. Keep `APP_WORKER_ORIGIN_ENABLED` and the existing
-Worker secret so the Cloudflare hostname continues to work during cutover.
+static output. The production deployment defaults to serving the frontend and
+API at `mathable.synteq.app`. Set the Runtime variable `HOSTED_FRONTEND_HOST`
+to an empty value to restore the Cloudflare redirect. Keep
+`APP_WORKER_ORIGIN_ENABLED` and the existing Worker secret so the Cloudflare
+hostname also works during cutover.
 
 The direct site's API uses the normal Spring authorization and CSRF checks.
 The Worker-origin header is verified whenever it is present. Direct requests
