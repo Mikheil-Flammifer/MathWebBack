@@ -32,17 +32,20 @@ public class SecurityConfig {
     private final UserDetailsServiceImpl userDetailsService;
     private final AuthEntryPoint authEntryPoint;
     private final AccessDeniedHandlerImpl accessDeniedHandler;
+    private final HostedFrontend hostedFrontend;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             UserDetailsServiceImpl userDetailsService,
             AuthEntryPoint authEntryPoint,
-            AccessDeniedHandlerImpl accessDeniedHandler
+            AccessDeniedHandlerImpl accessDeniedHandler,
+            HostedFrontend hostedFrontend
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.userDetailsService = userDetailsService;
         this.authEntryPoint = authEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
+        this.hostedFrontend = hostedFrontend;
     }
 
     @Bean
@@ -52,6 +55,14 @@ public class SecurityConfig {
     ) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .headers(headers -> headers.addHeaderWriter((request, response) -> {
+                    if (hostedFrontend.isFrontendRequest(request)) {
+                        response.setHeader("Content-Security-Policy",
+                                "base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+                        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+                        response.setHeader("Strict-Transport-Security", "max-age=31536000");
+                    }
+                }))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
@@ -63,6 +74,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers("/uploads/videos/**").denyAll()
+                        .requestMatchers(hostedFrontend::isFrontendRequest).permitAll()
 
                         // Prometheus runs only on the private Docker network.
                         // Nginx must never route /actuator publicly.

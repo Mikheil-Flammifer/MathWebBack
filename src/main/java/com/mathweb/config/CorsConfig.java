@@ -9,17 +9,23 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 @Configuration
 public class CorsConfig {
+    private final HostedFrontend hostedFrontend;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
+    public CorsConfig(HostedFrontend hostedFrontend) {
+        this.hostedFrontend = hostedFrontend;
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         // Origins have no trailing slash; clean up what a human typed in the env file.
-        List<String> origins = allowedOrigins.stream()
+        List<String> origins = Stream.concat(allowedOrigins.stream(), Stream.of(hostedFrontend.origin()))
                 .map(String::trim)
                 .map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o)
                 .filter(o -> !o.isEmpty())

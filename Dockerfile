@@ -1,5 +1,14 @@
 # syntax=docker/dockerfile:1.7
 
+FROM node:22-alpine AS frontend
+
+WORKDIR /frontend
+ADD https://github.com/Mikheil-Flammifer/MathWebFront.git#bf0c6b11dfd344415026553e1e59354d57478b8f /frontend
+RUN npm ci
+ARG VITE_PADDLE_ENV=production
+ARG VITE_PADDLE_CLIENT_TOKEN
+RUN VITE_API_BASE_URL="" npm run build && rm dist/_headers
+
 FROM maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237 AS build
 
 WORKDIR /build
@@ -10,6 +19,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q dependency:go-offline
 
 COPY src ./src
+COPY --from=frontend /frontend/dist/ ./src/main/resources/hosted-frontend/
 
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -DskipTests package

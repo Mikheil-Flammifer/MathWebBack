@@ -1,5 +1,6 @@
 package com.mathweb.security;
 
+import com.mathweb.config.HostedFrontend;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,11 +30,13 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
     private static final String IP_HEADER = "X-Mathable-Client-IP";
     private final byte[] secret;
     private final URI frontendUrl;
+    private final HostedFrontend hostedFrontend;
 
     public WorkerOriginFilter(@Value("${app.worker-origin.secret:}") String secret,
                               @Value("${server.request.header.forwarded.strategy:${server.forward-headers-strategy:none}}")
                               String forwardedStrategy,
-                              @Value("${app.frontend-url:}") String frontendUrl) {
+                              @Value("${app.frontend-url:}") String frontendUrl,
+                              HostedFrontend hostedFrontend) {
         if (!secret.matches("[0-9a-f]{64}")) {
             throw new IllegalStateException("Worker origin secret must be 64 lowercase hexadecimal characters");
         }
@@ -42,6 +45,7 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
         }
         this.secret = secret.getBytes(StandardCharsets.US_ASCII);
         this.frontendUrl = parseFrontendUrl(frontendUrl);
+        this.hostedFrontend = hostedFrontend;
     }
 
     @Override
@@ -55,6 +59,18 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        String supplied = request.getHeader(SECRET_HEADER);
+        String ip = request.getHeader(IP_HEADER);
+        String path = request.getRequestURI();
+        if (supplied == null && ip == null && hostedFrontend.matchesHost(request)
+                && (hostedFrontend.isFrontendRequest(request) || path.startsWith("/api/")
+                    || path.startsWith("/uploads/images/"))) {
+            // The normal application security chain applies. Use the socket peer for
+            // IP limits until the public ingress supplies a verified client address.
+            chain.doFilter(request, response);
+            return;
+        }
+
         if (frontendUrl != null && "/".equals(request.getRequestURI())
                 && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
                 && !frontendUrl.getHost().equalsIgnoreCase(request.getServerName())) {
@@ -64,8 +80,6 @@ public class WorkerOriginFilter extends OncePerRequestFilter {
             return;
         }
 
-        String supplied = request.getHeader(SECRET_HEADER);
-        String ip = request.getHeader(IP_HEADER);
         if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))
                 || !isIpLiteral(ip)) {
             // Return directly so a secured error dispatch cannot replace the origin rejection.

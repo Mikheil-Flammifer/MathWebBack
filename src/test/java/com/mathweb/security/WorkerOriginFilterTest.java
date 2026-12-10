@@ -3,6 +3,7 @@ package com.mathweb.security;
 import jakarta.servlet.http.HttpServletRequest;
 import com.mathweb.service.impl.RateLimitService;
 import com.mathweb.util.TokenHashUtil;
+import com.mathweb.config.HostedFrontend;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -25,7 +26,39 @@ import static org.mockito.Mockito.*;
 class WorkerOriginFilterTest {
     private static final String SECRET = "a".repeat(64);
     private static final String FRONTEND = "https://mathable.example.test";
-    private final WorkerOriginFilter filter = new WorkerOriginFilter(SECRET, "none", FRONTEND);
+    private static final HostedFrontend DISABLED = new HostedFrontend("");
+    private final WorkerOriginFilter filter = new WorkerOriginFilter(SECRET, "none", FRONTEND, DISABLED);
+
+    @Test
+    void permitsConfiguredSameOriginSiteAndKeepsApiInTheSecurityChain() throws Exception {
+        var hosted = new HostedFrontend("mathable.synteq.app");
+        var originFilter = new WorkerOriginFilter(SECRET, "none", FRONTEND, hosted);
+        for (String path : List.of("/", "/home", "/assets/main.js", "/api/plans")) {
+            var request = request("GET", path);
+            request.setServerName("mathable.synteq.app");
+            request.addHeader("X-Forwarded-For", "198.51.100.25");
+            var response = new MockHttpServletResponse();
+            originFilter.doFilter(request, response, (req, res) -> {
+                assertThat(req.getRemoteAddr()).isEqualTo("172.20.0.2");
+                ((jakarta.servlet.http.HttpServletResponse) res).setStatus(204);
+            });
+            assertThat(response.getStatus()).isEqualTo(204);
+        }
+    }
+
+    @Test
+    void hostedSiteDoesNotAcceptForgedWorkerIdentityOrOpenInternalPaths() throws Exception {
+        var hosted = new HostedFrontend("mathable.synteq.app");
+        var originFilter = new WorkerOriginFilter(SECRET, "none", FRONTEND, hosted);
+        for (String path : List.of("/actuator/prometheus", "/uploads/videos/a.mp4", "/api/plans")) {
+            var request = request("GET", path);
+            request.setServerName("mathable.synteq.app");
+            if (path.startsWith("/api/")) request.addHeader("X-Mathable-Client-IP", "198.51.100.25");
+            var response = new MockHttpServletResponse();
+            originFilter.doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
+            assertThat(response.getStatus()).isEqualTo(403);
+        }
+    }
 
     @Test
     void redirectsRootPageRequestsToTheConfiguredFrontend() throws Exception {
@@ -56,7 +89,7 @@ class WorkerOriginFilterTest {
         request.setServerName("mathable.example.test");
         for (String frontend : List.of("", "javascript:alert(1)", FRONTEND)) {
             var response = new MockHttpServletResponse();
-            new WorkerOriginFilter(SECRET, "none", frontend)
+            new WorkerOriginFilter(SECRET, "none", frontend, DISABLED)
                     .doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
             assertThat(response.getStatus()).isEqualTo(403);
         }
@@ -95,8 +128,8 @@ class WorkerOriginFilterTest {
         var response = new MockHttpServletResponse();
         filter.doFilter(request, response, (req, res) -> { throw new AssertionError("must reject"); });
         assertThat(response.getStatus()).isEqualTo(403);
-        assertThatThrownBy(() -> new WorkerOriginFilter(SECRET, "framework", FRONTEND)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new WorkerOriginFilter("", "none", FRONTEND)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new WorkerOriginFilter(SECRET, "framework", FRONTEND, DISABLED)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new WorkerOriginFilter("", "none", FRONTEND, DISABLED)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
