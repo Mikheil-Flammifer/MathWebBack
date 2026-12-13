@@ -1,6 +1,7 @@
 package com.mathweb.homework;
 
 import com.mathweb.exception.BadRequestException;
+import com.mathweb.util.AlgebraicAnswer;
 import com.mathweb.util.AnswerChecker;
 
 import java.util.HashMap;
@@ -45,6 +46,7 @@ public final class HomeworkGrader {
             correct = switch (question.type()) {
                 case OPEN_ANSWER -> AnswerChecker.checkText(question.correctAnswer(), answer.text());
                 case NUMERIC -> AnswerChecker.checkNumeric(question.correctAnswer(), answer.text(), question.tolerance());
+                case EXPRESSION -> AlgebraicAnswer.matches(question.correctAnswer(), answer.text());
                 default -> throw new BadRequestException("Unsupported question type");
             };
         }

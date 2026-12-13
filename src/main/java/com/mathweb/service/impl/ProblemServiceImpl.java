@@ -23,6 +23,7 @@ import com.mathweb.service.NotificationService;
 import com.mathweb.util.FileUtil;
 import com.mathweb.util.RoleUtil;
 import com.mathweb.util.SanitizationUtil;
+import com.mathweb.util.AlgebraicAnswer;
 import com.mathweb.util.AnswerChecker;
 import com.mathweb.util.CategoryAssignments;
 import com.mathweb.util.EmbedUtil;
@@ -534,12 +535,14 @@ public class ProblemServiceImpl implements ProblemService {
                 }
                 yield selected.getIsCorrect();
             }
-            case OPEN_ANSWER -> {
+            case OPEN_ANSWER, EXPRESSION -> {
                 String given = request.getOpenAnswer();
                 if (given == null || given.isBlank()) {
                     throw new BadRequestException("Please provide an answer");
                 }
-                yield AnswerChecker.checkText(problem.getCorrectAnswer(), given);
+                yield problem.getProblemType() == ProblemType.EXPRESSION
+                        ? AlgebraicAnswer.matches(problem.getCorrectAnswer(), given)
+                        : AnswerChecker.checkText(problem.getCorrectAnswer(), given);
             }
             case NUMERIC -> {
                 String given = request.getOpenAnswer();
@@ -722,6 +725,9 @@ public class ProblemServiceImpl implements ProblemService {
 
         if (correctAnswer == null || correctAnswer.isBlank()) {
             throw new BadRequestException("This problem needs a correct answer");
+        }
+        if (type == ProblemType.EXPRESSION && !AlgebraicAnswer.isValid(correctAnswer)) {
+            throw new BadRequestException("Enter a short algebraic expression, for example a^2*b + b^2/a");
         }
         if (type == ProblemType.NUMERIC) {
             for (String accepted : AnswerChecker.acceptedAnswers(correctAnswer)) {

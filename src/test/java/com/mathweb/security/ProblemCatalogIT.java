@@ -121,6 +121,30 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void gradesExpandedExpressionForAStandaloneProblem() {
+        User student = users.save(User.builder().firstName("Test").lastName("Student")
+                .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
+                .active(true).emailVerified(true).build());
+        authenticate("ROLE_TEACHER");
+        CreateProblemRequest request = new CreateProblemRequest();
+        request.setQuestionText("Expand the expression");
+        request.setProblemType(ProblemType.EXPRESSION);
+        request.setDifficultyLevel(DifficultyLevel.LEVEL_2_ELEMENTARY);
+        request.setCategoryIds(List.of(categories.findBySlug("algebra").orElseThrow().getId()));
+        request.setCorrectAnswer("1/(a-a)");
+        assertThatThrownBy(() -> problems.createProblem(request)).isInstanceOf(BadRequestException.class);
+        request.setCorrectAnswer("a^2*b + b^2*(1/a + a)");
+        Long id = problems.createProblem(request).getId();
+
+        authenticate("ROLE_STUDENT");
+        assertThat(problems.getProblemById(id, student.getId()).getCorrectAnswer()).isNull();
+        SubmitAnswerRequest answer = new SubmitAnswerRequest();
+        answer.setProblemId(id);
+        answer.setOpenAnswer("b^2*a + b^2/a + a^2*b");
+        assertThat(problems.submitAnswer(answer, student.getId()).getCorrect()).isTrue();
+    }
+
+    @Test
     void catalogHidesDraftsAndDoesNotRevealLockedQuestions() {
         User student = users.save(User.builder().firstName("Test").lastName("Student")
                 .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)

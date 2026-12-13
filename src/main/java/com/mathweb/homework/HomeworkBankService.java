@@ -12,6 +12,7 @@ import com.mathweb.repository.ProblemRepository;
 import com.mathweb.entity.Problem;
 import com.mathweb.entity.AnswerOption;
 import com.mathweb.service.NotificationService;
+import com.mathweb.util.AlgebraicAnswer;
 import com.mathweb.util.AnswerChecker;
 import com.mathweb.util.SanitizationUtil;
 import org.springframework.stereotype.Service;
@@ -107,6 +108,8 @@ public class HomeworkBankService {
                 answer = cleanRequired(input.correctAnswer(), "Correct answer is required");
                 if (input.type() == ProblemType.NUMERIC && AnswerChecker.acceptedAnswers(answer).stream().anyMatch(a -> AnswerChecker.parseNumber(a).isEmpty()))
                     throw new BadRequestException("Numeric answers must be numbers or fractions");
+                if (input.type() == ProblemType.EXPRESSION && !AlgebraicAnswer.isValid(answer))
+                    throw new BadRequestException("Enter a short algebraic expression, for example a^2*b + b^2/a");
             }
             questions.add(new HomeworkQuestion((long) questions.size() + 1, question, null, input.type(), null, null,
                     answer, null, null, null, options));

@@ -25,6 +25,14 @@ class HomeworkGraderTest {
     }
 
     @Test
+    void gradesEquivalentExpressionsFromSnapshot() {
+        var question = new HomeworkQuestion(3L, "Expand", null, ProblemType.EXPRESSION,
+                null, null, "a*(a+b)", null, null, null, List.of());
+        assertThat(HomeworkGrader.grade(List.of(question), List.of(new HomeworkAnswer(3L, null, "ab+a^2"))))
+                .extracting(HomeworkGrader.Result::correct).containsExactly(true);
+    }
+
+    @Test
     void rejectsMissingDuplicateAndForeignAnswers() {
         assertThatThrownBy(() -> HomeworkGrader.grade(List.of(numeric, choice),
                 List.of(new HomeworkAnswer(1L, null, "1/2"))))
