@@ -17,6 +17,8 @@ import com.mathweb.service.ProblemService;
 import com.mathweb.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -120,8 +122,12 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
                 .getContent()).noneMatch(p -> p.getId().equals(id));
     }
 
-    @Test
-    void gradesExpandedExpressionForAStandaloneProblem() {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "a^2*b + b^2*(1/a + a)|b^2*a + b^2/a + a^2*b",
+            "x^-n + x^(1/n) + x/(y+1)|x/(1+y) + x^(2/(2*n)) + 1/x^n"
+    })
+    void gradesEquivalentExpressionForAStandaloneProblem(String correct, String equivalent) {
         User student = users.save(User.builder().firstName("Test").lastName("Student")
                 .email(UUID.randomUUID() + "@example.test").passwordHash("x").role(Role.STUDENT)
                 .active(true).emailVerified(true).build());
@@ -133,14 +139,14 @@ class ProblemCatalogIT extends AbstractIntegrationTest {
         request.setCategoryIds(List.of(categories.findBySlug("algebra").orElseThrow().getId()));
         request.setCorrectAnswer("1/(a-a)");
         assertThatThrownBy(() -> problems.createProblem(request)).isInstanceOf(BadRequestException.class);
-        request.setCorrectAnswer("a^2*b + b^2*(1/a + a)");
+        request.setCorrectAnswer(correct);
         Long id = problems.createProblem(request).getId();
 
         authenticate("ROLE_STUDENT");
         assertThat(problems.getProblemById(id, student.getId()).getCorrectAnswer()).isNull();
         SubmitAnswerRequest answer = new SubmitAnswerRequest();
         answer.setProblemId(id);
-        answer.setOpenAnswer("b^2*a + b^2/a + a^2*b");
+        answer.setOpenAnswer(equivalent);
         assertThat(problems.submitAnswer(answer, student.getId()).getCorrect()).isTrue();
     }
 
