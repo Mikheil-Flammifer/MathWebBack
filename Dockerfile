@@ -35,10 +35,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY --from=build /build/target/mathweb-*.jar app.jar
+RUN chown app:app /app \
+    && install -d -o app -g app /app/uploads /app/uploads/videos /app/uploads/images /app/upload-tmp
 
-RUN mkdir -p /app/uploads/videos /app/uploads/images /app/upload-tmp \
-    && chown -R app:app /app
+COPY --from=build --chown=app:app /build/target/mathweb-*.jar app.jar
 
 USER app
 
