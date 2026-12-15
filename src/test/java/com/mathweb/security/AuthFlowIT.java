@@ -124,6 +124,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
                 "firstName", "Test",
                 "lastName", "User",
                 "email", email,
+                "ageEligibilityConfirmed", true,
                 "password", PASSWORD));
     }
 

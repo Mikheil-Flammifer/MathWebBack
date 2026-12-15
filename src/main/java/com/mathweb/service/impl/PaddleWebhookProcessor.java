@@ -155,6 +155,11 @@ public class PaddleWebhookProcessor {
                 .orElseThrow(() -> new IllegalStateException(
                         "No checkout order for transaction " + txnId));
 
+        if (order.getUser() == null) {
+            finish(event, PaddleWebhookEventStatus.IGNORED, "Checkout account deleted");
+            return;
+        }
+
         if (order.getStatus() == PaddleCheckoutOrderStatus.COMPLETED) {
             finish(event, PaddleWebhookEventStatus.IGNORED,
                     "Order already completed");

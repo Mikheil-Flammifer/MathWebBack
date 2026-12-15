@@ -3,6 +3,7 @@ package com.mathweb.service.impl;
 import com.mathweb.entity.EmailOutbox;
 import com.mathweb.enums.EmailDeliveryStatus;
 import com.mathweb.repository.EmailOutboxRepository;
+import com.mathweb.repository.UserRepository;
 import com.mathweb.service.EmailService;
 import com.mathweb.util.SanitizationUtil;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +16,7 @@ public class EmailServiceImpl implements EmailService {
 
     private final EmailOutboxRepository outboxRepository;
     private final EmailOutboxPayloadCipher payloadCipher;
+    private final UserRepository userRepository;
 
     @Value("${app.name}")
     private String appName;
@@ -24,10 +26,12 @@ public class EmailServiceImpl implements EmailService {
 
     public EmailServiceImpl(
             EmailOutboxRepository outboxRepository,
-            EmailOutboxPayloadCipher payloadCipher
+            EmailOutboxPayloadCipher payloadCipher,
+            UserRepository userRepository
     ) {
         this.outboxRepository = outboxRepository;
         this.payloadCipher = payloadCipher;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -177,7 +181,12 @@ public class EmailServiceImpl implements EmailService {
             String body,
             Instant expiresAt
     ) {
+        Long userId = userRepository.findIdByEmail(toEmail).orElse(null);
+        if (userId == null) {
+            return;
+        }
         EmailOutbox outbox = new EmailOutbox();
+        outbox.setUserId(userId);
 
         outbox.setPayload(payloadCipher.encrypt(
                 new EmailOutboxPayloadCipher.EmailPayload(

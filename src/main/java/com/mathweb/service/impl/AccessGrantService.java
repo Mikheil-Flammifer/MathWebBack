@@ -73,7 +73,7 @@ public class AccessGrantService {
                             "Payment vanished after conflict: " + transactionId));
 
             boolean same = existing.getProvider().equals(provider)
-                    && existing.getUser().getId().equals(userId)
+                    && existing.getUser() != null && existing.getUser().getId().equals(userId)
                     && existing.getPlan().getId().equals(planId)
                     && existing.getCurrency().equalsIgnoreCase(cur)
                     && existing.getAmountCents() == amountCents;

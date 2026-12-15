@@ -1,6 +1,7 @@
 package com.mathweb.service.impl;
 
 import com.mathweb.repository.EmailOutboxRepository;
+import com.mathweb.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -24,7 +25,8 @@ class EmailServiceImplTest {
 
         service = new EmailServiceImpl(
                 outboxRepository,
-                payloadCipher
+                payloadCipher,
+                mock(UserRepository.class)
         );
 
         ReflectionTestUtils.setField(service, "appName", "Maθable");

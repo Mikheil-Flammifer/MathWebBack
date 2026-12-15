@@ -52,6 +52,7 @@ class RequestValidationTest {
     private static RegisterRequest validRegister() {
         RegisterRequest r = new RegisterRequest();
         r.setFirstName("Nino");
+        r.setAgeEligibilityConfirmed(true);
         r.setLastName("Beridze");
         r.setEmail("nino@example.com");
         r.setPassword("Password123");
@@ -90,7 +91,7 @@ class RequestValidationTest {
     @Test
     void register_emptyBody_flagsEveryRequiredField() {
         assertThat(fieldsWithErrors(new RegisterRequest()))
-                .containsExactlyInAnyOrder("firstName", "lastName", "email", "password");
+                .containsExactlyInAnyOrder("firstName", "lastName", "email", "password", "ageEligibilityConfirmed");
     }
 
     @Test

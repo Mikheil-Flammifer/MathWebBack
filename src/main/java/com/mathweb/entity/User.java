@@ -7,6 +7,7 @@ import lombok.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Instant;
 
 @Entity
 @Table(name = "users")
@@ -46,6 +47,9 @@ public class User extends BaseEntity {
 
     @Column(name = "avatar_url")
     private String avatarUrl;
+
+    @Column(name = "age_eligibility_confirmed_at")
+    private Instant ageEligibilityConfirmedAt;
 
     // ===== RELATIONS =====
 

@@ -125,6 +125,7 @@ public class AuthServiceImpl implements AuthService {
                 .role(Role.STUDENT)
                 .emailVerified(false)
                 .active(true)
+                .ageEligibilityConfirmedAt(request.isAgeEligibilityConfirmed() ? java.time.Instant.now() : null)
                 .build();
 
         userRepository.save(user);

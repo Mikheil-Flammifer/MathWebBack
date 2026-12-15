@@ -21,6 +21,9 @@ public class EmailOutbox {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @JdbcTypeCode(SqlTypes.VARBINARY)
     @Column(name = "payload", nullable = false, columnDefinition = "bytea")
     private byte[] payload;
