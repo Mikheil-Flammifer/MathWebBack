@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@800a1d8701a65d150a672fef0923dbf2660a62ec # v4
+        uses: github/codeql-action/init@394261f58ca899c6084b9e4e4e20d50ca22a19f7 # v4
         with:
           languages: java-kotlin
           build-mode: autobuild
