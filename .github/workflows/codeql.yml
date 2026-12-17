@@ -31,6 +31,6 @@ jobs:
         uses: github/codeql-action/autobuild@800a1d8701a65d150a672fef0923dbf2660a62ec # v4
 
       - name: Analyze
-        uses: github/codeql-action/analyze@800a1d8701a65d150a672fef0923dbf2660a62ec # v4
+        uses: github/codeql-action/analyze@394261f58ca899c6084b9e4e4e20d50ca22a19f7 # v4
         with:
           category: "/language:java-kotlin"
