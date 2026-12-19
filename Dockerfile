@@ -3,7 +3,7 @@
 FROM node:22-alpine AS frontend
 
 WORKDIR /frontend
-ADD https://github.com/Mikheil-Flammifer/MathWebFront.git#9ee1d7d4a932d411d8af99093a2e4bfacf844dff /frontend
+ADD https://github.com/Mikheil-Flammifer/MathWebFront.git#6da41f38b0d368364e3aedd88442fe2cfab0ce60 /frontend
 RUN npm ci
 ARG VITE_PADDLE_ENV=production
 ARG VITE_PADDLE_CLIENT_TOKEN
