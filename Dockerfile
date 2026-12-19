@@ -24,7 +24,7 @@ COPY --from=frontend /frontend/dist/ ./src/main/resources/hosted-frontend/
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -DskipTests package
 
-FROM eclipse-temurin:21-jre@sha256:d77e090ae1f6970c047b443c6f0a6c1358b0426d44432bb5a7753408cd43de0d AS runtime
+FROM eclipse-temurin:21-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25 AS runtime
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
